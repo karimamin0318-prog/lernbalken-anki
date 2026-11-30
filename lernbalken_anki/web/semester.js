@@ -44,7 +44,6 @@
     pycmd('lb_sem:' + JSON.stringify(a), function (neu) {
       if (!neu) return;       // Python zeichnet die ganze Liste neu
       D = neu;
-      if (D.feier) merken('lbSemFeier', D.feier);
       zeichnen();
       if (modal) modalZeichnen();
       if (cb) cb(neu);
@@ -412,7 +411,7 @@
     else if (m === 'status') {
       var s = b.dataset.s || null;
       if (s === (l.status || null)) return;
-      if (s === 'ok') { merken('lbSemFeier', offen); schliessen(); }   // Konfetti soll man sehen
+      if (s === 'ok') schliessen();   // Konfetti soll man sehen
       senden({ art: 'status', lv: offen, status: s });
     }
     else if (m === 'fragen') fragen(offen);
@@ -478,7 +477,6 @@
   //////////////////////////////////////////////////////////////////////////
 
   function feiern(id) {
-    merken('lbSemFeier', null);
     var l = lv(id);
     if (!l) return;
     if (l.sem !== sicht) { sicht = l.sem; zeichnen(); }
@@ -520,6 +518,5 @@
   var wieder = gemerkt('lbSemOffen', null);
   if (D.fragen) { merken('lbSemOffen', null); fragen(D.fragen); }
   else if (wieder && lv(wieder)) oeffnen(wieder);
-  var feier = D.feier || gemerkt('lbSemFeier', null);
-  if (feier) setTimeout(function () { feiern(feier); }, 120);
+  if (D.feier) setTimeout(function () { feiern(D.feier); }, 120);
 });

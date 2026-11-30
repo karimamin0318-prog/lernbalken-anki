@@ -9,28 +9,7 @@ from __future__ import annotations
 from anki.collection import SearchNode
 
 NAME = "⭐ Important"
-# shortcut: einmalige Umbenennung von "⭐ Wichtig" (bis Version 1.7.1). Nach der Pruefung (26.11.2026)
-# ALTER_NAME, umbenennen(), den Aufruf in __init__._profil_offen und test_wichtig_deck_umbenennen loeschen.
-ALTER_NAME = "⭐ Wichtig"
 TAG = "marked"
-
-
-def umbenennen(col) -> int:
-    """Benennt alte "<Fach>::⭐ Wichtig"-Filterdecks in "⭐ Important" um. Gibt es das neue schon,
-    wird das alte geleert (Karten gehen nach Hause) und entfernt. Gibt die Zahl der alten Decks zurueck."""
-    n = 0
-    for d in col.decks.all_names_and_ids():
-        teile = d.name.split("::")
-        if len(teile) != 2 or teile[1] != ALTER_NAME or not col.decks.is_filtered(d.id):
-            continue
-        neu = f"{teile[0]}::{NAME}"
-        if col.decks.id_for_name(neu):
-            col.sched.empty_filtered_deck(d.id)
-            col.decks.remove([d.id])
-        else:
-            col.decks.rename(d.id, neu)
-        n += 1
-    return n
 
 
 def fach_von(col, card) -> str:

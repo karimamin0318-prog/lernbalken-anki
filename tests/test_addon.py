@@ -135,26 +135,6 @@ def test_wichtig_deck_behaelt_eigene_zeit(ordner):
     col.close()
 
 
-def test_wichtig_deck_umbenennen(ordner):
-    col = neue_sammlung(ordner, "umbenennen.anki2")
-    karten(col, "F::B1", 2, tag=wichtig.TAG)
-    karten(col, "G::B1", 1, tag=wichtig.TAG)
-    alt_f = wichtig.deck_id(col, "F", erzeugen=True)
-    col.decks.rename(alt_f, "F::" + wichtig.ALTER_NAME)      # Stand bis 1.7.1
-    alt_g = wichtig.deck_id(col, "G", erzeugen=True)
-    col.decks.rename(alt_g, "G::" + wichtig.ALTER_NAME)
-    neu_g = wichtig.deck_id(col, "G", erzeugen=True)           # bei G gibt es das neue schon
-    wichtig.fuellen(col, alt_g)
-    assert wichtig.umbenennen(col) == 2
-    namen = {d.name for d in col.decks.all_names_and_ids()}
-    assert "F::⭐ Important" in namen and "G::⭐ Important" in namen and not any("Wichtig" in n for n in namen)
-    assert wichtig.deck_id(col, "F") == alt_f, "umbenannt, nicht neu angelegt (Id und Sortierung bleiben)"
-    assert wichtig.deck_id(col, "G") == neu_g
-    assert col.db.scalar("select count() from cards where did = ?", col.decks.id_for_name("G::B1")) == 1
-    assert wichtig.umbenennen(col) == 0
-    col.close()
-
-
 def test_bild_in_notiz():
     feld = 'Text<div><img src="herz%20bild.png" width="300" style="border: 1px solid red"></div>danach<img src="x.png">'
     frei = extras.bild_setzen(feld, "herz bild.png", {"left": "12.5%", "top": "40px", "width": "30%"})
@@ -654,6 +634,11 @@ def test_semester_geschafft_und_nicht_geschafft(ordner):
     assert alt["status"] == "nein" and alt["weiter"] == "2027S"
     assert neu["sem"] == "2027S" and neu["name"] == "Anatomie" and neu["decks"] == [anat] and neu["status"] is None
     assert deckliste.lies(col)["status"] == {}
+    # Nochmal Failed und wieder ins selbe Semester: keine zweite LV dort
+    semester.befehl(col, {"art": "status", "lv": b, "status": None})
+    semester.befehl(col, {"art": "status", "lv": b, "status": "nein"})
+    semester.befehl(col, {"art": "weiter", "lv": b, "ziel": "2027S"})
+    assert [lv["sem"] for lv in semester.lies(col)["lvs"] if lv["name"] == "Anatomie"] == ["2026W", "2027S"]
     # Von der LV aus geschafft: die Decks gehen mit
     assert semester.befehl(col, {"art": "status", "lv": a, "status": "ok"})["baum"]
     assert deckliste.lies(col)["status"] == {str(stat): "ok"}
@@ -677,6 +662,17 @@ def test_semester_reihenfolge(ordner):
     semester.befehl(col, {"art": "ordnen", "sem": "2026W", "reihe": [b]})   # fehlende Ids: dahinter, in alter Reihenfolge
     assert [lv["name"] for lv in semester.lies(col)["lvs"] if lv["sem"] == "2026W"] == ["B", "C", "A"]
     col.close()
+
+
+def test_vorlagen_im_fragen_werkzeug_aktuell():
+    """baue_deck.py traegt eine Kopie der Kartenvorlagen. Aendert sich lernbalken_anki/karte/, muss sie mit."""
+    import ast, re
+    with open(os.path.join(HIER, "..", "fragen-erstellen", "baue_deck.py"), encoding="utf-8") as f:
+        m = re.search(r"VORLAGEN: dict\[str, str\] = (\{.*?\n\})\n# --- /VORLAGEN", f.read(), re.S)
+    kopie = ast.literal_eval(m.group(1))
+    for name in sorted(os.listdir(os.path.join(ADDON, "karte"))):
+        with open(os.path.join(ADDON, "karte", name), encoding="utf-8") as f:
+            assert kopie.get(name) == f.read(), f"{name}: Kopie in baue_deck.py veraltet"
 
 
 if __name__ == "__main__":

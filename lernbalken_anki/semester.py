@@ -179,8 +179,11 @@ def befehl(col, a: dict) -> dict:
         lv = _lv(d, a["lv"])
         ziel = str(a["ziel"])
         lv["weiter"] = ziel
-        d["lvs"].append({"id": _neue_id(), "name": lv["name"], "sem": ziel, "decks": list(lv["decks"]),
-                         "status": None, "termine": [], "fix": None, "weiter": None})
+        # Steht sie dort schon offen (z. B. zweimal Failed gewaehlt), keine zweite anlegen
+        if not any(x["sem"] == ziel and x["name"] == lv["name"] and x["decks"] == lv["decks"] and x["status"] is None
+                   for x in d["lvs"]):
+            d["lvs"].append({"id": _neue_id(), "name": lv["name"], "sem": ziel, "decks": list(lv["decks"]),
+                             "status": None, "termine": [], "fix": None, "weiter": None})
         dl = deckliste.lies(col)
         for did in lv["decks"]:
             dl["status"].pop(str(did), None)

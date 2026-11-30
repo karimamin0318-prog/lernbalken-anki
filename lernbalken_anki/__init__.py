@@ -79,8 +79,6 @@ def _profil_offen() -> None:
     except Exception:
         traceback.print_exc()
     try:
-        if wichtig.umbenennen(mw.col):
-            _log("Wichtig-Decks heissen jetzt " + wichtig.NAME)
         for fach in wichtig.faecher_mit_markierten(mw.col):
             wichtig.deck_id(mw.col, fach, erzeugen=True)
         wichtig.leeren_alle(mw.col)
