@@ -3,7 +3,8 @@
 - Bringt den Kartentyp "Lernbalken MC" fuer Single- und Multiple-Choice mit.
 - Zeigt beim Lernen oben einen Fortschrittsbalken, der bei jeder richtigen Antwort
   weiterlaedt, glitzert, +1 zeigt und kurz klingelt. Bei falschen Antworten passiert nichts.
-- Deckliste: Decks per Ziehen sortieren und mit dem Auge ausblenden.
+- Deckliste: Decks per Ziehen sortieren und mit dem Auge ausblenden, per Rechtsklick geschafft / nicht geschafft.
+- Semester-Plan links neben den Decks: LVs, Pruefungstermine, Countdown.
 - Eigene Zeiten: Schalter Anki/Eigene neben More, eigene Knoepfe 5 Min bis Fertig.
 - Zurueck-Knopf neben Edit, Woerter abdecken, Vokabelliste (Buch), Total-Spalte in der Deckliste.
 - Bilder im Editor frei verschieben und groesser/kleiner ziehen.
@@ -12,6 +13,7 @@
 
 from __future__ import annotations
 
+import datetime as dt
 import html
 import json
 import time
@@ -29,7 +31,7 @@ from aqt.qt import QWebEngineSettings
 from aqt.reviewer import Reviewer, ReviewerBottomBar, V3CardInfo
 from aqt.utils import tooltip
 
-from . import auswahl, colops, deckliste, extras, modus, wichtig
+from . import auswahl, colops, deckliste, extras, modus, semester, wichtig
 
 _ADDON = mw.addonManager.addonFromModule(__name__)
 _WEB = f"/_addons/{_ADDON}/web"
@@ -129,6 +131,8 @@ def _web_inhalt(web_content, context) -> None:
     if isinstance(context, DeckBrowser):
         web_content.css.append(f"{_WEB}/deckliste.css")
         web_content.js.append(f"{_WEB}/deckliste.js")
+        web_content.css.append(f"{_WEB}/semester.css")
+        web_content.js.append(f"{_WEB}/semester.js")
     if isinstance(context, (Reviewer, Overview)):
         web_content.css.append(f"{_WEB}/balken.css")
     if isinstance(context, Reviewer):
@@ -366,7 +370,8 @@ def _uebersicht(overview, content) -> None:
 # Deckliste: eigene Reihenfolge, ausgeblendete Decks
 ##########################################################################
 
-_deckliste = {"skript": "", "bereich": ""}
+_deckliste = {"skript": "", "bereich": "", "sichtbar": []}
+_sem_ui: dict = {}   # einmalig nach dem Neuzeichnen: {"feier": LV-Id} oder {"fragen": LV-Id}
 
 
 def _anzeige(voller_name: str, knoten):
@@ -392,8 +397,9 @@ def _baum_zeichnen(self, top):
         traceback.print_exc()
         _zustand["total"] = {}
     try:
-        top, eltern, versteckt = deckliste.baum_anpassen(top, deckliste.lies(col), _anzeige)
-        _deckliste["skript"], _deckliste["bereich"] = deckliste.html_dazu(eltern, versteckt)
+        top, eltern, versteckt, erledigt = deckliste.baum_anpassen(top, deckliste.lies(col), _anzeige)
+        _deckliste["skript"], _deckliste["bereich"] = deckliste.html_dazu(eltern, versteckt, erledigt)
+        _deckliste["sichtbar"] = [i for i in eltern if not col.decks.is_filtered(i)]
     except Exception:
         traceback.print_exc()
         _deckliste["skript"] = _deckliste["bereich"] = ""
@@ -427,6 +433,46 @@ def _deckliste_inhalt(deck_browser, content) -> None:
     buch = (f'<div class="lb-vok-start"><button type="button" onclick="window.vokabeln && vokabeln.oeffnen()" '
             f'title="View and quiz your vocabulary"><i class="lb-buch-icon"></i><span>Vocabulary (<span class="lb-vok-zahl">{n}</span>)</span></button></div>')
     content.stats = buch + _deckliste["bereich"] + content.stats
+    try:
+        daten = _sem_daten()
+        daten.update(_sem_ui)
+        _sem_ui.clear()
+        content.tree += "<script>window.LB_SEM = %s;</script>" % json.dumps(daten).replace("</", "<\\/")
+    except Exception:
+        traceback.print_exc()
+
+
+def _sem_daten() -> dict:
+    return semester.daten(mw.col, dt.date.today(), _deckliste["sichtbar"])
+
+
+def _sem_befehl(context, message: str):
+    """Rechtsklick auf ein Deck (lb_status:, lb_status_weg:) und alles aus dem Semester-Bereich (lb_sem:)."""
+    if message.startswith("lb_sem:"):
+        a = json.loads(message.split(":", 1)[1])
+        antwort = semester.befehl(mw.col, a)
+        if a.get("art") == "status" and a.get("status") == "ok":
+            _sem_ui["feier"] = a["lv"]
+        elif a.get("art") == "status" and a.get("status") == "nein":
+            _sem_ui["fragen"] = a["lv"]
+        if antwort.get("baum"):
+            context.refresh()
+            return None
+        daten = _sem_daten()
+        daten.update(_sem_ui)
+        _sem_ui.clear()
+        daten["neu"] = antwort.get("lv")
+        return daten
+    teile = message.split(":")
+    did = int(teile[1])
+    status = teile[2] if message.startswith("lb_status:") else None
+    lv = semester.deck_status_setzen(mw.col, did, status)
+    if lv and status == "ok":
+        _sem_ui["feier"] = lv
+    elif lv and status == "nein":
+        _sem_ui["fragen"] = lv
+    context.refresh()
+    return None
 
 
 # Eigene Zeiten
@@ -720,6 +766,13 @@ def _js_nachricht(handled, message: str, context):
         return (True, None)
     if not isinstance(context, DeckBrowser) or not message.startswith("lb_"):
         return handled
+    if message.startswith(("lb_sem:", "lb_status:", "lb_status_weg:")):
+        try:
+            return (True, _sem_befehl(context, message))
+        except Exception:
+            traceback.print_exc()
+            tooltip("Lernbalken: that did not work")
+            return (True, None)
     try:
         if deckliste.befehl(mw.col, message):
             context.refresh()

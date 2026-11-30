@@ -41,6 +41,7 @@ wichtig = _lade("wichtig")
 modus = _lade("modus")
 extras = _lade("extras")
 auswahl = _lade("auswahl")
+semester = _lade("semester")
 
 
 def neue_sammlung(ordner: str, name: str) -> Collection:
@@ -74,7 +75,7 @@ def test_deckliste_sortieren_und_ausblenden(ordner):
     a, b, c = (col.decks.id(n) for n in ("Anatomie", "B-Lizenz", "Z) Archiv"))
     assert deckliste.befehl(col, f"lb_ordnen:0:{b}:{a}:vor")
     assert deckliste.befehl(col, f"lb_aus:{c}")
-    baum, eltern, versteckt = deckliste.baum_anpassen(col.sched.deck_due_tree(), deckliste.lies(col))
+    baum, eltern, versteckt, _ = deckliste.baum_anpassen(col.sched.deck_due_tree(), deckliste.lies(col))
     sichtbar = [k.name for k in baum.children]
     assert sichtbar.index("B-Lizenz") < sichtbar.index("Anatomie") and "Z) Archiv" not in sichtbar
     assert versteckt == [(c, "Z) Archiv")]
@@ -588,6 +589,82 @@ def test_bild_eine_karte_pro_bild(ordner):
     n = _bildnotiz(col2, ordner, 2)
     assert colops.bildkarten_zusammenfassen(col2) == 1
     col2.close()
+    col.close()
+
+
+def test_semester_rechnen():
+    import datetime as dt
+    assert semester.sem_von_datum(dt.date(2026, 11, 30)) == "2026W"
+    assert semester.sem_von_datum(dt.date(2027, 2, 10)) == "2026W"
+    assert semester.sem_von_datum(dt.date(2027, 3, 1)) == "2027S"
+    assert semester.sem_weiter("2026W") == "2027S" and semester.sem_weiter("2026W", 2) == "2027W"
+    assert semester.sem_weiter("2027S", -1) == "2026W"
+    assert semester.sem_name("2026W") == "WS 2026/27" and semester.sem_name("2027S") == "SS 2027"
+
+
+def test_semester_lvs_decks_und_termine(ordner):
+    import datetime as dt
+    col = neue_sammlung(ordner, "semester.anki2")
+    stat, anat = col.decks.id("Statistik"), col.decks.id("Anatomie")
+    lid = semester.befehl(col, {"art": "lv_neu", "sem": "2026W", "name": " Statistik "})["lv"]
+    semester.befehl(col, {"art": "decks", "lv": lid, "decks": [stat, stat]})
+    for datum in ("2027-02-20", "2027-01-28", "2027-03-05"):
+        semester.befehl(col, {"art": "termin_neu", "lv": lid, "datum": datum, "zeit": "", "notiz": ""})
+    lv = semester.lies(col)["lvs"][0]
+    assert lv["name"] == "Statistik" and lv["decks"] == [stat] and len(lv["termine"]) == 3
+    heute = dt.date(2026, 11, 30)
+    assert semester.naechste_pruefung(semester.lies(col), heute) is None, "noch nichts fix gewaehlt"
+    # Einen fix waehlen: die anderen bleiben gespeichert
+    spaet = next(t["id"] for t in lv["termine"] if t["datum"] == "2027-02-20")
+    semester.befehl(col, {"art": "termin_fix", "lv": lid, "termin": spaet})
+    n = semester.naechste_pruefung(semester.lies(col), heute)
+    assert n["datum"] == "2027-02-20" and n["tage"] == 82 and len(semester.lies(col)["lvs"][0]["termine"]) == 3
+    # Fix geloescht: kein Countdown mehr
+    semester.befehl(col, {"art": "termin_weg", "lv": lid, "termin": spaet})
+    assert semester.lies(col)["lvs"][0]["fix"] is None
+    # Daten fuer die Oberflaeche
+    d = semester.daten(col, heute, [anat, stat])
+    assert d["jetzt"] == "2026W" and [s["key"] for s in d["sems"]] == ["2026W", "2027S", "2027W"]
+    assert d["decknamen"][str(stat)] == "Statistik" and d["sichtbar"] == [anat, stat]
+    col.close()
+
+
+def test_semester_geschafft_und_nicht_geschafft(ordner):
+    col = neue_sammlung(ordner, "status.anki2")
+    stat, anat = col.decks.id("Statistik"), col.decks.id("Anatomie")
+    a = semester.befehl(col, {"art": "lv_neu", "sem": "2026W", "name": "Statistik"})["lv"]
+    b = semester.befehl(col, {"art": "lv_neu", "sem": "2026W", "name": "Anatomie"})["lv"]
+    semester.befehl(col, {"art": "decks", "lv": a, "decks": [stat]})
+    semester.befehl(col, {"art": "decks", "lv": b, "decks": [anat]})
+    # Rechtsklick auf das Deck: Passed -> Deck weg aus der Liste, LV gruen
+    assert semester.deck_status_setzen(col, stat, "ok") == a
+    baum, eltern, versteckt, erledigt = deckliste.baum_anpassen(col.sched.deck_due_tree(), deckliste.lies(col))
+    assert [k.name for k in baum.children if k.name != "Default"] == ["Anatomie"]
+    assert erledigt == {"ok": [(stat, "Statistik")], "nein": []} and versteckt == []
+    assert semester.lies(col)["lvs"][0]["status"] == "ok"
+    # Zurueck in die Liste (versehentlich markiert): LV wieder offen
+    assert semester.deck_status_setzen(col, stat, None) is None
+    assert semester.lies(col)["lvs"][0]["status"] is None and deckliste.lies(col)["status"] == {}
+    # Failed -> ins naechste Semester: neue LV mit demselben Deck, das Deck kommt zurueck zum Lernen
+    assert semester.deck_status_setzen(col, anat, "nein") == b
+    assert deckliste.lies(col)["status"] == {str(anat): "nein"}
+    assert semester.befehl(col, {"art": "weiter", "lv": b, "ziel": "2027S"})["baum"]
+    lvs = semester.lies(col)["lvs"]
+    alt, neu = lvs[1], lvs[2]
+    assert alt["status"] == "nein" and alt["weiter"] == "2027S"
+    assert neu["sem"] == "2027S" and neu["name"] == "Anatomie" and neu["decks"] == [anat] and neu["status"] is None
+    assert deckliste.lies(col)["status"] == {}
+    # Von der LV aus geschafft: die Decks gehen mit
+    assert semester.befehl(col, {"art": "status", "lv": a, "status": "ok"})["baum"]
+    assert deckliste.lies(col)["status"] == {str(stat): "ok"}
+    semester.befehl(col, {"art": "status", "lv": a, "status": None})
+    assert deckliste.lies(col)["status"] == {}
+    # Ausblenden und Status vertragen sich: markiertes Deck ist nicht mehr unter "Hidden"
+    deckliste.befehl(col, f"lb_aus:{stat}")
+    semester.deck_status_setzen(col, stat, "ok")
+    assert deckliste.lies(col)["aus"] == []
+    semester.befehl(col, {"art": "lv_weg", "lv": a})
+    assert [lv["name"] for lv in semester.lies(col)["lvs"]] == ["Anatomie", "Anatomie"]
     col.close()
 
 
