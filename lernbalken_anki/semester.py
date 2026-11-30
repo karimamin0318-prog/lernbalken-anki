@@ -135,6 +135,14 @@ def befehl(col, a: dict) -> dict:
             _lv(d, a["lv"])["name"] = name[:120]
     elif art == "lv_weg":
         d["lvs"] = [lv for lv in d["lvs"] if lv["id"] != str(a["lv"])]
+    elif art == "ordnen":
+        # Neue Reihenfolge der LVs eines Semesters (per Ziehen); LVs anderer Semester bleiben, wo sie sind
+        sem, reihe = str(a["sem"]), [str(i) for i in a.get("reihe") or []]
+        eigene = [lv for lv in d["lvs"] if lv["sem"] == sem]
+        rang = {lid: i for i, lid in enumerate(reihe)}
+        eigene.sort(key=lambda lv: rang.get(lv["id"], len(rang)))
+        der_reihe = iter(eigene)
+        d["lvs"] = [next(der_reihe) if lv["sem"] == sem else lv for lv in d["lvs"]]
     elif art == "decks":
         _lv(d, a["lv"])["decks"] = list(dict.fromkeys(int(i) for i in a.get("decks") or []))
     elif art == "termin_neu":

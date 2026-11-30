@@ -668,6 +668,17 @@ def test_semester_geschafft_und_nicht_geschafft(ordner):
     col.close()
 
 
+def test_semester_reihenfolge(ordner):
+    col = neue_sammlung(ordner, "reihe.anki2")
+    a, x, b, c = (semester.befehl(col, {"art": "lv_neu", "sem": s, "name": n})["lv"]
+                  for s, n in (("2026W", "A"), ("2027S", "X"), ("2026W", "B"), ("2026W", "C")))
+    semester.befehl(col, {"art": "ordnen", "sem": "2026W", "reihe": [c, a, b]})
+    assert [lv["name"] for lv in semester.lies(col)["lvs"]] == ["C", "X", "A", "B"], "X bleibt an seinem Platz"
+    semester.befehl(col, {"art": "ordnen", "sem": "2026W", "reihe": [b]})   # fehlende Ids: dahinter, in alter Reihenfolge
+    assert [lv["name"] for lv in semester.lies(col)["lvs"] if lv["sem"] == "2026W"] == ["B", "C", "A"]
+    col.close()
+
+
 if __name__ == "__main__":
     tests = [(n, f) for n, f in sorted(globals().items()) if n.startswith("test_")]
     with tempfile.TemporaryDirectory() as ordner:

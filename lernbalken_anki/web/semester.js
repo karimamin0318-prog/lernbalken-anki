@@ -97,7 +97,11 @@
     document.body.appendChild(aside);
     document.body.classList.add('lb-sem-an');
     if (gemerktZu()) zuklappen(true);
-    aside.addEventListener('click', klick);
+    aside.addEventListener('click', function (e) {
+      if (nachZug) { nachZug = false; e.stopPropagation(); return; }   // Loslassen nach dem Ziehen ist kein Klick
+      klick(e);
+    });
+    ziehenAn();
     aside.addEventListener('submit', function (e) {
       e.preventDefault();
       var feld = aside.querySelector('.lb-sem-neu input');
@@ -112,6 +116,60 @@
       });
     });
   }
+  // LVs per Ziehen umsortieren: die anderen rutschen weich zur Seite, beim Loslassen wird gespeichert
+  var zug = null, nachZug = false;
+  function lvIds() {
+    return [].slice.call(aside.querySelectorAll('.lb-sem-lv')).map(function (b) { return b.dataset.lv; });
+  }
+  function ziehenAn() {
+    aside.addEventListener('pointerdown', function (e) {
+      var b = e.target.closest('.lb-sem-lv');
+      if (!b || e.button !== 0) return;
+      zug = { li: b.parentNode, y0: e.clientY, an: false };
+    });
+    document.addEventListener('pointermove', function (e) {
+      if (!zug) return;
+      if (!zug.an) {
+        if (Math.abs(e.clientY - zug.y0) < 5) return;
+        zug.an = true;
+        zug.vorher = lvIds().join();
+        zug.li.classList.add('lb-sem-zieht');
+        aside.classList.add('lb-sem-ordnen');
+      }
+      e.preventDefault();
+      var ul = zug.li.parentNode, andere = [].slice.call(ul.children).filter(function (li) { return li !== zug.li; });
+      var vor = null;
+      for (var i = 0; i < andere.length; i++) {
+        var r = andere[i].getBoundingClientRect();
+        if (e.clientY < r.top + r.height / 2) { vor = andere[i]; break; }
+      }
+      if (zug.li.nextSibling === vor || (vor === null && ul.lastChild === zug.li)) return;
+      var alt = andere.map(function (li) { return li.getBoundingClientRect().top; });
+      ul.insertBefore(zug.li, vor);
+      andere.forEach(function (li, k) {   // FLIP: von der alten Stelle zur neuen gleiten
+        var d = alt[k] - li.getBoundingClientRect().top;
+        if (!d) return;
+        li.style.transition = 'none'; li.style.transform = 'translateY(' + d + 'px)';
+        void li.offsetWidth;
+        li.style.transition = 'transform .18s ease'; li.style.transform = '';
+      });
+    });
+    var loslassen = function () {
+      if (!zug) return;
+      var z = zug;
+      zug = null;
+      if (!z.an) return;
+      nachZug = true;
+      setTimeout(function () { nachZug = false; }, 0);
+      z.li.classList.remove('lb-sem-zieht');
+      aside.classList.remove('lb-sem-ordnen');
+      var reihe = lvIds();
+      if (reihe.join() !== z.vorher) senden({ art: 'ordnen', sem: sicht, reihe: reihe });
+    };
+    document.addEventListener('pointerup', loslassen);
+    document.addEventListener('pointercancel', loslassen);
+  }
+
   function gemerktZu() {
     try { return localStorage.getItem('lbSemZu') === '1'; } catch (e) { return false; }
   }
