@@ -19,6 +19,8 @@
     kalender: '<svg viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="5" width="17" height="15" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/></g></svg>',
     deck: '<svg viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"><rect x="3.5" y="7" width="14" height="13" rx="2.5"/><path d="M7 4h11.5A2.5 2.5 0 0 1 21 6.5V16"/></g></svg>',
     plus: '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" d="M12 5v14M5 12h14"/></svg>',
+    import: '<svg viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11M7.5 10.5L12 15l4.5-4.5M5 19.5h14"/></g></svg>',
+    kopie: '<svg viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"><rect x="8.5" y="8.5" width="11" height="11" rx="2.5"/><path d="M15.5 5.5A2 2 0 0 0 13.5 4H6.5A2.5 2.5 0 0 0 4 6.5v7a2 2 0 0 0 1.5 2"/></g></svg>',
     stern: '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 3.2l2.7 5.5 6 .9-4.35 4.25 1 6L12 17l-5.4 2.85 1-6L3.3 9.6l6-.9z"/></svg>'
   };
 
@@ -236,6 +238,7 @@
         : 'No courses in ' + esc(semName(sicht)) + ' yet.') + '</p>';
     }
     h += '<form class="lb-sem-neu"><span class="lb-sem-plus">' + SVG.plus + '</span><input type="text" maxlength="120" placeholder="Add course" aria-label="Add course"></form>';
+    h += '<button type="button" class="lb-sem-import" data-a="import">' + SVG.import + 'Import exam dates</button>';
     h += '<button type="button" class="lb-sem-klapp" data-a="klapp" title="Hide semester panel">' + SVG.klapp + '</button>';
 
     // Zugeklappt: nur ein schmaler Streifen mit dem Countdown
@@ -258,17 +261,19 @@
       zuklappen(!aside.classList.contains('zu'));
     } else if (a === 'lv') {
       oeffnen(b.dataset.lv);
+    } else if (a === 'import') {
+      importOeffnen();
     }
   }
 
   // Fenster einer LV
   //////////////////////////////////////////////////////////////////////////
 
-  var offen = null, andereZeigen = false, sicherWeg = false, waehlen = null;
+  var offen = null, sicherWeg = false, waehlen = null;
 
   function oeffnen(id) {
     if (!lv(id)) return;
-    offen = id; andereZeigen = false; sicherWeg = false; waehlen = null;
+    offen = id; sicherWeg = false; waehlen = null;
     merken('lbSemOffen', id);
     if (!modal) {
       modal = document.createElement('div');
@@ -334,20 +339,17 @@
     if (fix) {
       var tg = tageBis(fix.datum);
       h += '<div class="lb-semm-fix"><div class="lb-semm-fix-text">' +
-        '<small>Your exam date</small><b>' + datumText(fix.datum, true) + '</b>' +
+        '<small>' + SVG.haken + 'Registered</small><b>' + datumText(fix.datum, true) + '</b>' +
         '<span>' + [fix.zeit, fix.notiz].filter(Boolean).map(esc).join(' · ') + '</span></div>' +
         '<div class="lb-semm-fix-tage' + (tg >= 0 && tg <= 7 ? ' bald' : '') + '">' + (tg >= 2 ? '<b>' + tg + '</b>days' : '<b>' + inTagen(tg) + '</b>') + '</div>' +
-        '<button type="button" class="lb-semm-leise" data-m="unfix" title="Pick another date">Change</button></div>';
+        '<button type="button" class="lb-semm-leise" data-m="unfix" title="Not registered any more">Unregister</button></div>';
       var andere = liste.filter(function (t) { return t.id !== fix.id; });
-      if (andere.length) {
-        h += '<button type="button" class="lb-semm-mehr" data-m="andere">' + (andereZeigen ? 'Hide other dates' : 'Other dates (' + andere.length + ')') + '</button>';
-        if (andereZeigen) h += termineHtml(andere, false);
-      }
+      if (andere.length) h += '<p class="lb-semm-andere">Other dates</p>' + termineHtml(andere, false);
     } else if (liste.length) {
-      if (liste.length > 1) h += '<p class="lb-semm-tipp">Not decided yet? Keep them all here and choose one when you register.</p>';
+      if (liste.length > 1) h += '<p class="lb-semm-tipp">Not registered yet? Keep them all here and mark the one you register for.</p>';
       h += termineHtml(liste, true);
     } else {
-      h += '<p class="lb-semm-tipp">No dates yet. Add them as soon as they are announced.</p>';
+      h += '<p class="lb-semm-tipp">No dates yet. Add them as soon as they are announced, or use “Import exam dates”.</p>';
     }
     h += '<div class="lb-semm-termin-neu">' +
       '<input type="date" class="lb-semm-datum" aria-label="Date">' +
@@ -388,8 +390,8 @@
       var knopf = wahl
         ? (waehlen === t.id
           ? '<button type="button" class="lb-semm-bestaetigen" data-m="fix" data-t="' + esc(t.id) + '">' + SVG.haken + 'Confirm</button>'
-          : '<button type="button" class="lb-semm-leise" data-m="waehlen" data-t="' + esc(t.id) + '">Choose</button>')
-        : '<button type="button" class="lb-semm-leise" data-m="fix" data-t="' + esc(t.id) + '">Switch to this</button>';
+          : '<button type="button" class="lb-semm-leise" data-m="waehlen" data-t="' + esc(t.id) + '">Registered</button>')
+        : '<button type="button" class="lb-semm-leise" data-m="fix" data-t="' + esc(t.id) + '" title="Registered for this date instead">Switch to this</button>';
       return '<li class="' + (vorbei ? 'vorbei' : '') + (waehlen === t.id ? ' gewaehlt' : '') + '">' +
         '<span class="lb-semm-tdatum"><b>' + datumText(t.datum) + '</b><small>' + [t.zeit, t.notiz].filter(Boolean).map(esc).join(' · ') + '</small></span>' +
         '<span class="lb-semm-tin">' + inTagen(tg) + '</span>' + knopf +
@@ -418,9 +420,8 @@
     else if (m === 'fragen') fragen(offen);
     else if (m === 'termin') terminDazu();
     else if (m === 'waehlen') { waehlen = b.dataset.t; modalZeichnen(); }
-    else if (m === 'fix') { waehlen = null; andereZeigen = false; senden({ art: 'termin_fix', lv: offen, termin: b.dataset.t }); }
-    else if (m === 'unfix') { andereZeigen = false; senden({ art: 'termin_fix', lv: offen, termin: null }); }
-    else if (m === 'andere') { andereZeigen = !andereZeigen; modalZeichnen(); }
+    else if (m === 'fix') { waehlen = null; senden({ art: 'termin_fix', lv: offen, termin: b.dataset.t }); }
+    else if (m === 'unfix') senden({ art: 'termin_fix', lv: offen, termin: null });
     else if (m === 'terminweg') senden({ art: 'termin_weg', lv: offen, termin: b.dataset.t });
     else if (m === 'deckweg') {
       senden({ art: 'decks', lv: offen, decks: l.decks.filter(function (d) { return String(d) !== b.dataset.did; }) });
@@ -437,6 +438,99 @@
     if (!e.target.classList.contains('lb-semm-deckwahl') || !e.target.value) return;
     var l = lv(offen);
     senden({ art: 'decks', lv: offen, decks: l.decks.concat([+e.target.value]) });
+  }
+
+  // Pruefungstermine importieren (Antwort einer KI auf Screenshots aus UNIGRAZonline)
+  //////////////////////////////////////////////////////////////////////////
+
+  var imp = null, impPlan = null, impUhr = null;
+
+  function importOeffnen() {
+    if (!imp) {
+      imp = document.createElement('div');
+      imp.className = 'lb-semm lb-semi';
+      document.body.appendChild(imp);
+      imp.addEventListener('mousedown', function (e) { if (e.target === imp) importZu(); });
+      imp.addEventListener('keydown', function (e) { if (e.key === 'Escape') { e.stopPropagation(); importZu(); } });
+      imp.addEventListener('input', function (e) {
+        if (!e.target.classList.contains('lb-semi-text')) return;
+        clearTimeout(impUhr);
+        impUhr = setTimeout(vorschau, 250);
+      });
+      imp.addEventListener('change', function (e) { if (e.target.type === 'file') dateiLesen(e.target.files[0]); });
+      imp.addEventListener('dragover', function (e) { e.preventDefault(); imp.classList.add('drop'); });
+      imp.addEventListener('dragleave', function (e) { if (e.target === imp) imp.classList.remove('drop'); });
+      imp.addEventListener('drop', function (e) {
+        e.preventDefault(); imp.classList.remove('drop');
+        if (e.dataTransfer.files[0]) dateiLesen(e.dataTransfer.files[0]);
+      });
+      imp.addEventListener('click', function (e) {
+        var b = e.target.closest('[data-i]');
+        if (!b) return;
+        var i = b.dataset.i;
+        if (i === 'zu') importZu();
+        else if (i === 'kopieren') {
+          pycmd('lb_sem:' + JSON.stringify({ art: 'ki_text' }), function () {
+            b.classList.add('ok'); b.innerHTML = SVG.haken + 'Copied';
+            setTimeout(function () { b.classList.remove('ok'); b.innerHTML = SVG.kopie + 'Copy AI prompt'; }, 2200);
+          });
+        }
+        else if (i === 'datei') imp.querySelector('input[type=file]').click();
+        else if (i === 'los' && impPlan && impPlan.length) {
+          var text = imp.querySelector('.lb-semi-text').value;
+          importZu();
+          senden({ art: 'import', text: text, sem: sicht });
+        }
+      });
+    }
+    impPlan = null;
+    imp.innerHTML = '<div class="lb-semm-karte" role="dialog" aria-modal="true" tabindex="-1">' +
+      '<div class="lb-semm-kopf"><span class="lb-semm-punkt">' + SVG.import + '</span>' +
+      '<div class="lb-semm-kopftext"><b class="lb-semi-titel">Import exam dates</b><small>into ' + esc(semName(sicht)) + '</small></div>' +
+      '<button type="button" class="lb-semm-zu" data-i="zu" title="Close (Esc)" aria-label="Close">×</button></div>' +
+      '<div class="lb-semm-inhalt">' +
+      '<ol class="lb-semi-schritte">' +
+      '<li><span>Copy the prompt and paste it into Claude, Gemini or ChatGPT, together with screenshots of the exam dates from UNIGRAZonline.</span>' +
+      '<button type="button" class="lb-semm-leise lb-semi-kopie" data-i="kopieren">' + SVG.kopie + 'Copy AI prompt</button></li>' +
+      '<li><span>Paste the answer below, or open the file it gave you.</span></li></ol>' +
+      '<textarea class="lb-semi-text" spellcheck="false" placeholder="Paste the answer here (or drop a file)"></textarea>' +
+      '<div class="lb-semi-zeile"><button type="button" class="lb-semm-leise" data-i="datei">Open file…</button>' +
+      '<input type="file" accept=".json,.txt,application/json,text/plain" hidden></div>' +
+      '<div class="lb-semi-vorschau"></div>' +
+      '<div class="lb-semm-fuss"><button type="button" class="lb-semm-haupt" data-i="los" disabled>' + SVG.import + 'Import</button></div>' +
+      '</div></div>';
+    imp.classList.add('offen');
+    imp.querySelector('.lb-semi-text').focus();
+  }
+
+  function importZu() { if (imp) imp.classList.remove('offen'); clearTimeout(impUhr); }
+
+  function dateiLesen(f) {
+    if (!f) return;
+    var r = new FileReader();
+    r.onload = function () { imp.querySelector('.lb-semi-text').value = r.result; vorschau(); };
+    r.readAsText(f);
+  }
+
+  function vorschau() {
+    var text = imp.querySelector('.lb-semi-text').value, feld = imp.querySelector('.lb-semi-vorschau');
+    var los = imp.querySelector('[data-i=los]');
+    impPlan = null; los.disabled = true;
+    if (!text.trim()) { feld.innerHTML = ''; return; }
+    pycmd('lb_sem:' + JSON.stringify({ art: 'import', vorschau: true, text: text, sem: sicht }), function (r) {
+      if (!r || imp.querySelector('.lb-semi-text').value !== text) return;
+      if (r.fehler) { feld.innerHTML = '<p class="lb-semi-fehler">That doesn’t look like the AI’s answer. Paste the whole code block.</p>'; return; }
+      impPlan = r.vorschau;
+      if (!impPlan.length) { feld.innerHTML = '<p class="lb-semm-tipp">Nothing new: all these dates are already there.</p>'; return; }
+      los.disabled = false;
+      los.innerHTML = SVG.import + 'Import ' + impPlan.reduce(function (n, p) { return n + p.termine.length; }, 0) + ' dates';
+      feld.innerHTML = '<ul class="lb-semi-liste">' + impPlan.map(function (p) {
+        var was = [];
+        if (p.termine.length) was.push(p.termine.map(function (t) { return datumText(t.datum) + (t.zeit ? ' ' + esc(t.zeit) : ''); }).join(', '));
+        if (p.fix) was.push('<em>' + SVG.haken + 'registered ' + datumText(p.fix) + '</em>');
+        return '<li><b>' + esc(p.name) + (p.neu ? '<span class="lb-semi-neu">new course</span>' : '') + '</b><small>' + was.join(' · ') + '</small></li>';
+      }).join('') + '</ul>';
+    });
   }
 
   // Nicht geschafft: in welches Semester?

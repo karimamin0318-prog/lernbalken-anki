@@ -616,6 +616,42 @@ def test_semester_lvs_decks_und_termine(ordner):
     col.close()
 
 
+def test_pruefungen_importieren(ordner):
+    import json
+    col = neue_sammlung(ordner, "import.anki2")
+    bio = semester.befehl(col, {"art": "lv_neu", "sem": "2026W", "name": "Biomechanik"})["lv"]
+    semester.befehl(col, {"art": "lv_neu", "sem": "2027S", "name": "Trainingslehre"})   # anderes Semester: zaehlt nicht
+    ki = {"lvs": [
+        {"name": "VO Biomechanik", "termine": [
+            {"datum": "2027-01-29", "zeit": "09:00", "ende": "09:45", "ort": "Schuhmeister (0033EG0100)", "angemeldet": False},
+            {"datum": "2027-01-29", "zeit": "8:00", "ende": "08:45", "ort": "Schuhmeister", "angemeldet": False},
+            {"datum": "Anmeldezeitraum", "zeit": ""}]},
+        {"name": "Trainingslehre", "termine": [{"datum": "2027-02-05", "zeit": "", "angemeldet": True}]},
+        {"name": "Leer", "termine": []}]}
+    text = "Here you go:\n```json\n" + json.dumps(ki) + "\n```"
+    vorschau = semester.befehl(col, {"art": "import", "vorschau": True, "text": text, "sem": "2026W"})["vorschau"]
+    assert [(p["name"], p["neu"], len(p["termine"])) for p in vorschau] == [("Biomechanik", False, 2), ("Trainingslehre", True, 1)]
+    assert len(semester.lies(col)["lvs"]) == 2, "Vorschau aendert nichts"
+    semester.befehl(col, {"art": "import", "text": text, "sem": "2026W"})
+    lvs = {(lv["name"], lv["sem"]): lv for lv in semester.lies(col)["lvs"]}
+    b = lvs[("Biomechanik", "2026W")]
+    assert b["id"] == bio and sorted(t["zeit"] for t in b["termine"]) == ["08:00", "09:00"] and b["fix"] is None
+    assert any(t["notiz"] == "until 09:45 · Schuhmeister (0033EG0100)" for t in b["termine"])
+    t = lvs[("Trainingslehre", "2026W")]
+    assert t["fix"] == t["termine"][0]["id"], "angemeldet = fix"
+    # Nochmal dasselbe: nichts doppelt. Ein spaeter nachgereichter Termin kommt dazu.
+    assert semester.befehl(col, {"art": "import", "vorschau": True, "text": text, "sem": "2026W"})["vorschau"] == []
+    ki["lvs"][0]["termine"].append({"datum": "2027-03-05", "zeit": "10:00"})
+    neu = semester.befehl(col, {"art": "import", "vorschau": True, "text": json.dumps(ki), "sem": "2026W"})["vorschau"]
+    assert neu == [{"name": "Biomechanik", "neu": False, "termine": [{"datum": "2027-03-05", "zeit": "10:00"}], "fix": None}]
+    try:
+        semester.lies_import("keine Ahnung")
+        assert False
+    except ValueError:
+        pass
+    col.close()
+
+
 def test_semester_geschafft_und_nicht_geschafft(ordner):
     col = neue_sammlung(ordner, "status.anki2")
     stat, anat = col.decks.id("Statistik"), col.decks.id("Anatomie")

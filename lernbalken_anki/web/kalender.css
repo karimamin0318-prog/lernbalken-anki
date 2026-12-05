@@ -88,7 +88,7 @@ body.lb-sem-an.lb-sem-zu.lb-kal-an:not(.lb-kal-zu) { margin-left: calc(296px + 1
 #lb-kal .lb-kal-m h4 span { color: var(--k-leise); font-weight: 600; }
 #lb-kal .lb-kal-tage { display: grid; grid-template-columns: repeat(7, 1fr); row-gap: 3px; }
 #lb-kal .lb-kal-tage > span {
-  position: relative; height: 32px; display: flex; align-items: center; justify-content: center;
+  position: relative; height: 38px; display: flex; align-items: flex-start; justify-content: center; padding-top: 2px; box-sizing: border-box;
   font-size: 12.5px; font-variant-numeric: tabular-nums;
 }
 #lb-kal .lb-kal-tage b {
@@ -106,18 +106,43 @@ body.lb-sem-an.lb-sem-zu.lb-kal-an:not(.lb-kal-zu) { margin-left: calc(296px + 1
 #lb-kal .lb-kal-tage .lern-e::before { right: 2px; border-top-right-radius: 99px; border-bottom-right-radius: 99px; }
 #lb-kal .lb-kal-tage .lern b { color: var(--k-gelb-text); font-weight: 700; opacity: 1; }
 
-/* Pruefung: rot */
-#lb-kal .lb-kal-tage .pruef b { background: var(--k-rot); color: #fff; font-weight: 800; opacity: 1; box-shadow: 0 3px 10px rgba(229, 72, 77, .35); }
+/* Pruefung: angemeldet kraeftig rot mit Leuchten, nicht angemeldet nur umrandet, andere Termine einer angemeldeten LV gestrichelt */
+#lb-kal .lb-kal-tage .pruef b {
+  background: var(--k-rot); color: #fff; font-weight: 800; opacity: 1;
+  box-shadow: 0 0 0 3px rgba(229, 72, 77, .25), 0 4px 12px rgba(229, 72, 77, .45);
+}
 #lb-kal .lb-kal-tage .pruef.moeglich b { background: transparent; color: var(--k-rot); box-shadow: inset 0 0 0 2px var(--k-rot); }
+#lb-kal .lb-kal-tage .pruef.andere b { background: transparent; color: var(--k-rot); box-shadow: none; outline: 1.5px dashed rgba(229, 72, 77, .6); outline-offset: -2px; opacity: .75; }
 #lb-kal .lb-kal-tage .pruef.erledigt b { background: transparent; color: var(--k-leise); box-shadow: inset 0 0 0 1.5px var(--k-leise); }
 
 /* Heute: lila Ring (oder Fuellung) */
 #lb-kal .lb-kal-tage .heute b { background: var(--k-akzent); color: #fff; font-weight: 800; opacity: 1; }
 #lb-kal .lb-kal-tage .heute.pruef b { box-shadow: 0 0 0 2px var(--k-grund), 0 0 0 4px var(--k-akzent); background: var(--k-rot); }
-#lb-kal .lb-kal-tage .heute.blink b { animation: lb-kal-blink .9s ease-out .25s; }
+
 @keyframes lb-kal-blink { 30% { transform: scale(1.25); } }
 
-#lb-kal .lb-kal-tage > span[data-d]:hover b { outline: 2px solid var(--k-fein); outline-offset: 1px; }
+#lb-kal .lb-kal-tage > span[data-d]:not(.andere):hover b { outline: 2px solid var(--k-fein); outline-offset: 1px; }
+/* Farbpunkte der Faecher unter dem Tag */
+#lb-kal .lb-kal-tage em { position: absolute; z-index: 1; bottom: 1px; left: 0; right: 0; display: flex; justify-content: center; gap: 2px; }
+#lb-kal .lb-kal-tage em i { width: 5px; height: 5px; border-radius: 99px; }
+#lb-kal .lb-kal-tage .vorbei em { opacity: .45; }
+
+/* Naechste Termine */
+#lb-kal .lb-kal-kommend { grid-column: 1 / -1; list-style: none; margin: -2px 0 0; padding: 0; display: flex; flex-direction: column; gap: 1px; }
+#lb-kal .lb-kal-kommend button {
+  width: 100%; display: flex; align-items: center; gap: 8px; padding: 5px 6px; border-radius: 8px;
+  font-size: 12.5px; color: var(--k-leise); text-align: start; transition: background-color .15s;
+}
+#lb-kal .lb-kal-kommend button:hover { background: var(--k-fein); color: var(--k-text); }
+#lb-kal .lb-kal-kommend i { width: 8px; height: 8px; border-radius: 99px; flex: none; }
+#lb-kal .lb-kal-kommend .n { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#lb-kal .lb-kal-kommend .d { flex: none; font-variant-numeric: tabular-nums; }
+#lb-kal .lb-kal-kommend .t { flex: none; width: 34px; text-align: end; font-variant-numeric: tabular-nums; font-weight: 650; }
+#lb-kal .lb-kal-kommend .fix { color: var(--k-text); font-weight: 700; }
+#lb-kal .lb-kal-kommend .fix .n::after { content: " ✓"; color: var(--k-rot); }
+#lb-kal .lb-kal-kommend .andere { opacity: .55; }
+#lb-kal .lb-kal-kommend .mehr { font-size: 11.5px; color: var(--k-leise); padding: 2px 6px 0 22px; }
+#lb-kal .lb-kal-tage > span.blink b { animation: lb-kal-blink .9s ease-out .35s; }
 
 /* Fuss */
 #lb-kal .lb-kal-fuss { display: flex; align-items: center; justify-content: space-between; flex: none; padding-top: 6px; border-top: 1px solid var(--k-fein); }
@@ -126,7 +151,7 @@ body.lb-sem-an.lb-sem-zu.lb-kal-an:not(.lb-kal-zu) { margin-left: calc(296px + 1
 #lb-kal .lb-kal-legende i:first-child { margin-left: 0; }
 #lb-kal .lb-kal-legende i.p { background: var(--k-rot); }
 #lb-kal .lb-kal-legende i.l { background: var(--k-gelb-punkt); }
-#lb-kal .lb-kal-legende i.h { background: var(--k-akzent); }
+#lb-kal .lb-kal-legende i.m { box-shadow: inset 0 0 0 1.5px var(--k-rot); }
 #lb-kal .lb-kal-klapp { display: inline-flex; padding: 6px; border-radius: 8px; color: var(--k-leise); opacity: .7; }
 #lb-kal .lb-kal-klapp:hover { opacity: 1; background: var(--k-fein); color: var(--k-text); }
 
@@ -156,9 +181,9 @@ body.lb-sem-an.lb-sem-zu.lb-kal-an:not(.lb-kal-zu) { margin-left: calc(296px + 1
 .lb-kal-tip span { display: flex; align-items: center; gap: 6px; color: var(--k-leise); }
 .lb-kal-tip i { width: 8px; height: 8px; border-radius: 99px; flex: none; }
 .lb-kal-tip .p { color: var(--k-text); font-weight: 600; }
-.lb-kal-tip .p i { background: var(--k-rot); }
+.lb-kal-tip u { text-decoration: none; color: var(--k-rot); font-weight: 700; }
 .lb-kal-tip .p.x { color: var(--k-leise); font-weight: 400; }
-.lb-kal-tip .p.x i { background: var(--k-leise); }
+
 .lb-kal-tip .l i { background: var(--k-gelb-punkt); }
 
 @media (prefers-reduced-motion: reduce) {

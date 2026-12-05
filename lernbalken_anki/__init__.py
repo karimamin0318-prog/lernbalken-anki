@@ -16,6 +16,7 @@ from __future__ import annotations
 import datetime as dt
 import html
 import json
+import os
 import time
 import traceback
 from functools import partial
@@ -27,7 +28,7 @@ from aqt.editor import Editor
 from aqt.operations.collection import undo
 from aqt.operations import CollectionOp
 from aqt.overview import Overview
-from aqt.qt import QWebEngineSettings
+from aqt.qt import QApplication, QWebEngineSettings
 from aqt.reviewer import Reviewer, ReviewerBottomBar, V3CardInfo
 from aqt.utils import tooltip
 
@@ -450,6 +451,15 @@ def _sem_befehl(context, message: str):
     """Rechtsklick auf ein Deck (lb_status:, lb_status_weg:) und alles aus dem Semester-Bereich (lb_sem:)."""
     if message.startswith("lb_sem:"):
         a = json.loads(message.split(":", 1)[1])
+        if a.get("art") == "ki_text":   # Anleitung fuer Claude/Gemini/ChatGPT in die Zwischenablage
+            with open(os.path.join(os.path.dirname(__file__), "pruefungen_ki.txt"), encoding="utf-8") as f:
+                QApplication.clipboard().setText(f.read())
+            return True
+        if a.get("art") == "import" and a.get("vorschau"):
+            try:
+                return semester.befehl(mw.col, a)
+            except (ValueError, KeyError, AttributeError) as e:   # kaputter Text: das Import-Fenster zeigt es an
+                return {"fehler": str(e)}
         antwort = semester.befehl(mw.col, a)
         if a.get("art") == "status" and a.get("status") == "ok":
             _sem_ui["feier"] = a["lv"]

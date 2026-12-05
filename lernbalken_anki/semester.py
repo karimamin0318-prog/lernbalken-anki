@@ -193,11 +193,114 @@ def befehl(col, a: dict) -> dict:
             dl["status"].pop(str(did), None)
         deckliste.schreibe(col, dl)
         baum = bool(lv["decks"])
+    elif art == "import":
+        # Pruefungstermine aus einer KI-Antwort (Screenshot von UNIGRAZonline). Erst Vorschau, dann eintragen.
+        plan = importieren(d, lies_import(str(a.get("text") or "")), str(a.get("sem") or ""))
+        if a.get("vorschau"):
+            return {"vorschau": plan, "baum": False}
+        antwort["importiert"] = len(plan)
     else:
         raise ValueError(f"Unbekannt: {art}")
     schreibe(col, d)
     antwort["baum"] = baum
     return antwort
+
+
+# Import von Pruefungsterminen
+##########################################################################
+# Format (das liefert die KI mit der Anleitung aus pruefungen_ki.txt):
+#   {"semester": "2026W" (optional), "lvs": [{"name": "Biomechanik", "termine": [
+#       {"datum": "2027-01-29", "zeit": "09:00", "ende": "09:45", "ort": "Schuhmeister", "angemeldet": false}]}]}
+
+_TYPEN = {"vo", "ue", "vu", "vs", "se", "ps", "ks", "ku", "ex", "lv", "pr", "ko", "pv", "sl", "pk"}
+
+
+def lies_import(text: str) -> dict:
+    """JSON aus einer KI-Antwort holen, auch wenn drumherum Text oder ```json steht."""
+    import json
+    anfang, ende = text.find("{"), text.rfind("}")
+    if anfang < 0 or ende < anfang:
+        raise ValueError("Kein Import-Text gefunden")
+    d = json.loads(text[anfang:ende + 1])
+    if not isinstance(d, dict) or not isinstance(d.get("lvs"), list):
+        raise ValueError("Kein Import-Text gefunden")
+    return d
+
+
+def _vergleich(name: str) -> str:
+    """Name zum Vergleichen: klein, ohne LV-Typ (VO, UE …), LV-Nummer und Satzzeichen."""
+    woerter = "".join(c if c.isalnum() else " " for c in name.lower()).split()
+    woerter = [w for w in woerter if w not in _TYPEN and not any(z.isdigit() for z in w)]
+    return " ".join(woerter)
+
+
+def _passende_lv(lvs: list, name: str) -> dict | None:
+    soll = _vergleich(name)
+    if not soll:
+        return None
+    for lv in lvs:
+        if _vergleich(lv["name"]) == soll:
+            return lv
+    treffer = [lv for lv in lvs if len(min(_vergleich(lv["name"]), soll, key=len)) >= 4
+               and (_vergleich(lv["name"]) in soll or soll in _vergleich(lv["name"]))]
+    return treffer[0] if len(treffer) == 1 else None   # "Biomechanik" ~ "VO Biomechanik des Sports", nur eindeutig
+
+
+def _uhrzeit(s) -> str:
+    s = str(s or "").strip().replace(".", ":")
+    try:
+        h, m = s.split(":")[:2]
+        return f"{int(h):02d}:{int(m[:2]):02d}"
+    except ValueError:
+        return ""
+
+
+def importieren(d: dict, roh: dict, sem: str) -> list[dict]:
+    """Traegt die Termine in d ein (fehlende LVs werden angelegt) und gibt zurueck, was sich geaendert hat.
+    Schon vorhandene Termine (gleicher Tag, gleiche Uhrzeit) kommen nicht doppelt.
+    "angemeldet": true macht den Termin fix, wie Choose → Confirm."""
+    ziel = str(roh.get("semester") or "").strip() or sem
+    if not (len(ziel) == 5 and ziel[:4].isdigit() and ziel[4] in "SW"):
+        ziel = sem_von_datum(dt.date.today())
+    plan = []
+    for x in roh["lvs"]:
+        if not isinstance(x, dict):
+            continue
+        name = str(x.get("name") or "").strip()[:120]
+        if not name:
+            continue
+        lv = _passende_lv([l for l in d["lvs"] if l["sem"] == ziel], name)
+        neu_lv = lv is None
+        if neu_lv:
+            lv = {"id": _neue_id(), "name": name, "sem": ziel, "decks": [], "status": None,
+                  "termine": [], "fix": None, "weiter": None}
+        neue, fix = [], None
+        for t in x.get("termine") or []:
+            try:
+                datum = dt.date.fromisoformat(str(t.get("datum"))[:10]).isoformat()
+            except (AttributeError, TypeError, ValueError):
+                continue
+            zeit, ende = _uhrzeit(t.get("zeit")), _uhrzeit(t.get("ende"))
+            notiz = " · ".join(s for s in (f"until {ende}" if ende else "", str(t.get("ort") or "").strip()) if s)[:80]
+            da = next((v for v in lv["termine"]
+                       if v["datum"] == datum and (v["zeit"] == zeit or not v["zeit"] or not zeit)), None)
+            if da is None:
+                da = {"id": _neue_id(), "datum": datum, "zeit": zeit, "notiz": notiz}
+                lv["termine"].append(da)
+                neue.append({"datum": datum, "zeit": zeit})
+            else:
+                da["zeit"] = da["zeit"] or zeit
+                da["notiz"] = da["notiz"] or notiz
+            if t.get("angemeldet") is True and lv["fix"] != da["id"]:
+                lv["fix"] = da["id"]
+                fix = datum
+        if neu_lv and not lv["termine"]:
+            continue
+        if neu_lv:
+            d["lvs"].append(lv)
+        if neu_lv or neue or fix:
+            plan.append({"name": lv["name"], "neu": neu_lv, "termine": sorted(neue, key=lambda t: (t["datum"], t["zeit"])), "fix": fix})
+    return plan
 
 
 # Fuer die Oberflaeche

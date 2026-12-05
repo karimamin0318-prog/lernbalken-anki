@@ -166,6 +166,14 @@ body.lb-sem-an.lb-sem-zu { margin-left: calc(64px + 1em); margin-right: calc(64p
 }
 #lb-sem .lb-sem-neu input::placeholder { color: var(--s-leise); }
 
+/* Pruefungstermine importieren */
+#lb-sem .lb-sem-import {
+  display: inline-flex; align-items: center; gap: 7px; align-self: flex-start; margin-top: -4px; padding: 6px 10px;
+  border-radius: 9px; color: var(--s-leise); font-size: 12.5px; font-weight: 600;
+}
+#lb-sem .lb-sem-import svg { width: 15px; height: 15px; }
+#lb-sem .lb-sem-import:hover { background: var(--s-fein); color: var(--s-akzent); }
+
 /* Zuklappen */
 #lb-sem .lb-sem-klapp {
   margin-top: auto; align-self: flex-start; display: inline-flex; padding: 6px; border: 0; border-radius: 8px;
@@ -262,10 +270,9 @@ body.lb-sem-an.lb-sem-zu { margin-left: calc(64px + 1em); margin-right: calc(64p
 .lb-semm .lb-semm-fix-text span { font-size: 12.5px; color: var(--s-leise); }
 .lb-semm .lb-semm-fix-tage { text-align: center; line-height: 1; font-size: 11px; font-weight: 700; color: var(--s-rot-text); }
 .lb-semm .lb-semm-fix-tage b { display: block; font-size: 26px; font-weight: 800; letter-spacing: -.02em; margin-bottom: 2px; }
-.lb-semm .lb-semm-mehr {
-  margin-top: 10px !important; border: 0; background: transparent; padding: 2px 0; color: var(--s-leise); font-size: 12.5px !important; font-weight: 600;
-}
-.lb-semm .lb-semm-mehr:hover { color: var(--s-text); }
+.lb-semm .lb-semm-fix-text small { display: inline-flex; align-items: center; gap: 4px; }
+.lb-semm .lb-semm-fix-text small svg { width: 12px; height: 12px; }
+.lb-semm .lb-semm-andere { margin: 14px 0 0; font-size: 12px; font-weight: 650; color: var(--s-leise); }
 
 /* Liste der Termine */
 .lb-semm .lb-semm-termine { list-style: none; margin: 8px 0 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
@@ -339,6 +346,49 @@ body.lb-sem-an.lb-sem-zu { margin-left: calc(64px + 1em); margin-right: calc(64p
 .lb-semm .lb-semm-weg { border: 0; background: transparent; color: var(--s-leise); font-size: 12.5px !important; padding: 5px 8px; border-radius: 7px; }
 .lb-semm .lb-semm-weg:hover { color: var(--s-rot-text); background: rgba(229, 72, 77, .08); }
 .lb-semm .lb-semm-weg.sicher { color: #fff; background: var(--s-rot); font-weight: 650; }
+
+/* Import-Fenster */
+.lb-semm.lb-semi .lb-semi-titel { display: block; font-size: 19px; font-weight: 750; letter-spacing: -.01em; }
+.lb-semm.lb-semi.drop .lb-semi-text { border-color: var(--s-akzent); border-style: dashed; background: rgba(124, 92, 255, .06); }
+.lb-semm .lb-semi-schritte { margin: 6px 0 12px; padding: 0; list-style: none; counter-reset: s; display: flex; flex-direction: column; gap: 10px; }
+.lb-semm .lb-semi-schritte li {
+  counter-increment: s; display: grid; grid-template-columns: 24px 1fr; gap: 4px 10px; align-items: start;
+  font-size: 13px; line-height: 1.45; color: var(--s-text);
+}
+.lb-semm .lb-semi-schritte li::before {
+  content: counter(s); display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 22px;
+  border-radius: 99px; background: rgba(124, 92, 255, .12); color: var(--s-akzent); font-size: 12px; font-weight: 750;
+}
+.lb-semm .lb-semi-schritte li > button { grid-column: 2; justify-self: start; }
+.lb-semm .lb-semi-kopie { display: inline-flex; align-items: center; gap: 6px; }
+.lb-semm .lb-semi-kopie svg { width: 14px; height: 14px; }
+.lb-semm .lb-semi-kopie.ok { border-color: var(--s-gruen); color: var(--s-gruen-text); }
+.lb-semm .lb-semi-text {
+  display: block; width: 100%; height: 120px; box-sizing: border-box; resize: vertical; margin: 0;
+  padding: 9px 11px; border: 1px solid var(--s-rand); border-radius: 10px; background: transparent; color: var(--s-text);
+  font: 12.5px/1.45 Consolas, "Cascadia Mono", monospace; transition: border-color .15s, background-color .15s;
+}
+.lb-semm .lb-semi-text:focus { outline: 2px solid rgba(124, 92, 255, .4); border-color: var(--s-akzent); }
+.lb-semm .lb-semi-text::placeholder { color: var(--s-leise); font-family: "Segoe UI", system-ui, sans-serif; }
+.lb-semm .lb-semi-zeile { margin-top: 8px; }
+.lb-semm .lb-semi-vorschau { margin-top: 12px; }
+.lb-semm .lb-semi-vorschau:empty { display: none; }
+.lb-semm .lb-semi-fehler { margin: 0; font-size: 12.5px; color: var(--s-rot-text); }
+.lb-semm .lb-semi-liste { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.lb-semm .lb-semi-liste li {
+  display: flex; flex-direction: column; gap: 2px; padding: 9px 12px; border: 1px solid var(--s-fein); border-radius: 11px;
+  animation: lb-rein .2s ease-out;
+}
+.lb-semm .lb-semi-liste b { display: flex; align-items: center; gap: 8px; font-size: 13.5px; }
+.lb-semm .lb-semi-liste small { font-size: 12px; color: var(--s-leise); }
+.lb-semm .lb-semi-liste em { font-style: normal; font-weight: 650; color: var(--s-gruen-text); display: inline-flex; align-items: center; gap: 3px; }
+.lb-semm .lb-semi-liste em svg { width: 12px; height: 12px; }
+.lb-semm .lb-semi-neu {
+  font-size: 10.5px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; padding: 2px 7px; border-radius: 99px;
+  background: rgba(124, 92, 255, .12); color: var(--s-akzent);
+}
+.lb-semm.lb-semi .lb-semm-fuss { margin-top: 14px; }
+.lb-semm .lb-semm-haupt:disabled { opacity: .4; cursor: default; filter: none; }
 
 /* Nicht geschafft: welches Semester? */
 .lb-semm.lb-semf .lb-semm-karte { width: min(420px, 100%); padding: 26px 24px 18px; text-align: center; align-items: center; }

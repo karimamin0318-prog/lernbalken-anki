@@ -85,7 +85,7 @@ def pruefen(log: dict, ausgabe: str) -> list[str]:
     soll(m and abs(m["tabelle"] - m["fenster"]) < 2, f"Deckliste nicht mittig: {m}")
     o = log.get("ohne fixen termin") or {}
     soll([l["info"] for l in o.get("lvs", [])][:1] == ["3 dates"], f"drei Termine ohne fixen erwartet: {o.get('lvs')}")
-    soll(log.get("andere termine sichtbar") == 0, "nach Confirm sollten die anderen Termine versteckt sein")
+    soll(log.get("andere termine sichtbar") == 2, "nach Confirm sollen die anderen Termine sichtbar bleiben")
     v = log.get("vorher") or {}
     soll(v.get("countdown") and v.get("countdown_farbe"), "Countdown fehlt oder ist nicht rot")
     soll([l["name"] for l in v.get("lvs", [])] == ["Statistik", "Anatomie", "Sportgeschichte"], f"LVs vorher: {v.get('lvs')}")
@@ -98,6 +98,15 @@ def pruefen(log: dict, ausgabe: str) -> list[str]:
     s = log.get("kalender scrollen") or {}
     soll(s and s["runter"] != s["vorher"] and s["hoch"] != s["vorher"] and s["monate"] > 19, f"Scrollen im Kalender: {s}")
     soll((log.get("kalender nach neuladen") or {}).get("zu") is True, "eingeklappter Kalender nach Neuladen wieder offen")
+    a = log.get("kalender andere termine") or {}
+    soll(a and a["fix"].split()[-1:] != [] and "pruef" in a["fix"] and "andere" not in a["fix"] and "andere" in (a["andere"] or ""),
+         f"Angemeldet/andere Termine im Kalender: {a}")
+    soll(a.get("kommend", [])[:2] == ["Sportgeschichte", "Statistik"] and a.get("punkte", 0) >= 4, f"Liste/Punkte im Kalender: {a}")
+    iv = log.get("import vorschau") or {}
+    soll(iv.get("liste") == ["Sportgeschichte", "Biomechaniknew course"] and not iv.get("aus") and "3" in iv.get("knopf", ""),
+         f"Import-Vorschau: {iv}")
+    ni = log.get("nach import") or {}
+    soll(any(l["name"] == "Biomechanik" and l["info"] == "40 d" for l in ni.get("lvs", [])), f"nach Import: {ni.get('lvs')}")
     soll(log.get("ziehen") == "zieht", "Ziehen startet nicht")
     n = log.get("nach ziehen") or {}
     soll([l["name"] for l in n.get("lvs", [])] == ["Anatomie", "Sportgeschichte", "Statistik"], f"nach Ziehen: {n.get('lvs')}")

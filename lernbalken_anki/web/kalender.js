@@ -21,6 +21,9 @@
 
   var box, liste, tip, erster, letzter;   // erster/letzter: gezeichnete Monate als {j, m}
   var marken = {};                        // 'JJJJ-MM-TT' -> {pruef: [...], lern: [...]}
+  var kommende = [];                      // alle noch kommenden Termine offener LVs, sortiert
+  // Jede LV bekommt eine eigene Farbe (Punkte im Kalender, Liste oben), damit man sieht, welche Pruefung welche ist
+  var FARBEN = ['#38bdf8', '#22c55e', '#f97316', '#ec4899', '#14b8a6', '#a78bfa', '#84cc16', '#06b6d4', '#f472b6', '#fb923c'];
 
   function esc(s) {
     return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
@@ -35,30 +38,37 @@
   function plusMonat(x, n) { var d = new Date(x.j, x.m + n, 1); return { j: d.getFullYear(), m: d.getMonth() }; }
 
   // Welche Tage sind Pruefung, welche Lernphase?
-  // Pro LV zaehlt der fix gewaehlte Termin. Ist keiner gewaehlt, sind alle Termine moegliche Pruefungen,
-  // und die Lernphase haengt am fruehesten noch kommenden.
+  // Alle Termine stehen im Kalender. Angemeldet (fix) faellt auf, die anderen sind nur umrandet.
+  // Die Lernphase haengt am angemeldeten Termin, sonst am fruehesten noch kommenden.
+  function schluessel(t) { return t.datum + (t.zeit || '99'); }
   function markieren() {
-    marken = {};
-    var naechste = null;
+    marken = {}; kommende = [];
+    var naechste = null, n = 0;
     function mark(i) { return marken[i] || (marken[i] = { pruef: [], lern: [] }); }
     D.lvs.forEach(function (l) {
+      if (!l.termine.length) return;
+      var farbe = FARBEN[n++ % FARBEN.length];
       var fix = l.fix && l.termine.filter(function (t) { return t.id === l.fix; })[0];
-      var termine = fix ? [fix] : l.termine;
-      termine.forEach(function (t) {
-        mark(t.datum).pruef.push({ name: l.name, zeit: t.zeit, notiz: t.notiz, fix: !!fix, erledigt: !!l.status });
+      l.termine.forEach(function (t) {
+        var p = { name: l.name, zeit: t.zeit, notiz: t.notiz, farbe: farbe, erledigt: !!l.status, datum: t.datum,
+                  fix: fix === t, andere: !!fix && fix !== t };
+        mark(t.datum).pruef.push(p);
+        if (!l.status && tageBis(t.datum) >= 0) kommende.push(p);
       });
       if (l.status) return;   // geschafft / nicht geschafft: keine Lernphase, kein Countdown
-      var kommend = termine.filter(function (t) { return tageBis(t.datum) >= 0; })
-        .sort(function (a, b) { return (a.datum + (a.zeit || '99')).localeCompare(b.datum + (b.zeit || '99')); })[0];
+      var kommend = fix ? (tageBis(fix.datum) >= 0 ? fix : null)
+        : l.termine.filter(function (t) { return tageBis(t.datum) >= 0; })
+          .sort(function (a, b) { return schluessel(a).localeCompare(schluessel(b)); })[0];
       if (!kommend) return;
       var ende = tag(kommend.datum);
       for (var k = 1; k <= LERNTAGE; k++) {
         mark(iso(new Date(ende.getFullYear(), ende.getMonth(), ende.getDate() - k))).lern.push({ name: l.name, noch: k });
       }
-      if (!naechste || (kommend.datum + (kommend.zeit || '99')) < (naechste.datum + (naechste.zeit || '99'))) {
+      if (!naechste || schluessel(kommend) < schluessel(naechste)) {
         naechste = { name: l.name, datum: kommend.datum, zeit: kommend.zeit, fix: !!fix };
       }
     });
+    kommende.sort(function (a, b) { return schluessel(a).localeCompare(schluessel(b)); });
     return naechste;
   }
 
@@ -75,7 +85,7 @@
       }).join('') + '</div>' +
       '<div class="lb-kal-liste" tabindex="-1"></div>' +
       '<div class="lb-kal-fuss">' +
-      '<span class="lb-kal-legende"><i class="p"></i>Exam<i class="l"></i>Study<i class="h"></i>Today</span>' +
+      '<span class="lb-kal-legende"><i class="p"></i>Registered<i class="m"></i>Open<i class="l"></i>Study</span>' +
       '<button type="button" class="lb-kal-klapp" data-k="klapp" title="Hide calendar">' + SVG.klapp + '</button></div>' +
       '<button type="button" class="lb-kal-streifen" data-k="klapp" title="Show calendar"></button>';
     document.body.appendChild(box);
@@ -90,6 +100,7 @@
       if (!b) return;
       if (b.dataset.k === 'klapp') zuklappen(!box.classList.contains('zu'), true);
       else if (b.dataset.k === 'heute') zuHeute(true);
+      else if (b.dataset.k === 'tag') zuTag(b.dataset.d);
     });
     liste.addEventListener('scroll', nachladen, { passive: true });
     liste.addEventListener('scroll', kopfMonat, { passive: true });
@@ -122,12 +133,25 @@
         '<span class="lb-kal-count-was"><small>until next exam</small><b>' + esc(n.name) + '</b>' +
         '<span>' + tag(n.datum).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' }) +
         (n.zeit ? ' · ' + esc(n.zeit) : '') + (n.fix ? '' : ' · not fixed') + '</span></span></div>';
+      h += kommendeHtml();
       s += '<span class="lb-kal-streifen-zahl' + (t <= LERNTAGE ? ' lernen' : '') + '">' + t + '<small>d</small></span>';
     } else {
       h += '<p class="lb-kal-leer">No upcoming exams. Add dates to a course on the left.</p>';
     }
     box.querySelector('.lb-kal-kopf').innerHTML = h;
     box.querySelector('.lb-kal-streifen').innerHTML = s;
+  }
+
+  // Die naechsten Termine untereinander: was kommt zuerst?
+  function kommendeHtml() {
+    var zeigen = kommende.slice(0, 4), rest = kommende.length - zeigen.length;
+    return '<ul class="lb-kal-kommend">' + zeigen.map(function (p) {
+      var t = tageBis(p.datum);
+      return '<li><button type="button" data-k="tag" data-d="' + p.datum + '" class="' + (p.fix ? 'fix' : p.andere ? 'andere' : '') + '">' +
+        '<i style="background:' + p.farbe + '"></i><span class="n">' + esc(p.name) + '</span>' +
+        '<span class="d">' + tag(p.datum).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }) + '</span>' +
+        '<span class="t">' + (t === 0 ? 'today' : t + 'd') + '</span></button></li>';
+    }).join('') + (rest > 0 ? '<li class="mehr">+' + rest + ' more</li>' : '') + '</ul>';
   }
 
   // Monate
@@ -151,12 +175,17 @@
         if (!(vor && vor.lern.length) || wt === 0 || d === 1) k.push('lern-a');
         if (!(nach && (nach.lern.length || nach.pruef.length)) || wt === 6 || d === tage) k.push('lern-e');
       }
+      var punkte = '';
       if (mk && mk.pruef.length) {
         var offen = mk.pruef.filter(function (p) { return !p.erledigt; });
-        k.push(offen.length ? (offen.some(function (p) { return p.fix; }) ? 'pruef' : 'pruef moeglich') : 'pruef erledigt');
+        k.push(!offen.length ? 'pruef erledigt' : offen.some(function (p) { return p.fix; }) ? 'pruef'
+          : offen.some(function (p) { return !p.andere; }) ? 'pruef moeglich' : 'pruef andere');
+        var farben = [];
+        mk.pruef.forEach(function (p) { if (farben.indexOf(p.farbe) < 0) farben.push(p.farbe); });
+        punkte = '<em>' + farben.slice(0, 3).map(function (f) { return '<i style="background:' + f + '"></i>'; }).join('') + '</em>';
       }
       if (i_ === D.heute) k.push('heute');
-      h += '<span class="' + k.join(' ') + '" data-d="' + i_ + '"><b>' + d + '</b></span>';
+      h += '<span class="' + k.join(' ') + '" data-d="' + i_ + '"><b>' + d + '</b>' + punkte + '</span>';
     }
     return h + '</div></section>';
   }
@@ -213,6 +242,23 @@
     kopfMonat();
   }
 
+  function zuTag(i) {
+    var d = tag(i);
+    var m = liste.querySelector('[data-m="' + d.getFullYear() + '-' + d.getMonth() + '"]');
+    if (!m) {   // weit weg: so lange nachladen, bis der Monat da ist
+      for (var n = 0; n < 40 && !m; n++) {
+        if (d < new Date(erster.j, erster.m, 1)) { var h = ''; for (var i_ = 6; i_ >= 1; i_--) h += monatHtml(plusMonat(erster, -i_)); erster = plusMonat(erster, -6); liste.insertAdjacentHTML('afterbegin', h); }
+        else { var h2 = ''; for (var k = 1; k <= 6; k++) h2 += monatHtml(plusMonat(letzter, k)); letzter = plusMonat(letzter, 6); liste.insertAdjacentHTML('beforeend', h2); }
+        m = liste.querySelector('[data-m="' + d.getFullYear() + '-' + d.getMonth() + '"]');
+      }
+      if (!m) return;
+    }
+    var z = liste.querySelector('[data-d="' + i + '"]');
+    var ziel = (z ? z.offsetTop - liste.clientHeight / 3 : m.offsetTop) - liste.offsetTop;
+    if (liste.scrollTo) liste.scrollTo({ top: ziel, behavior: 'smooth' }); else liste.scrollTop = ziel;
+    if (z) { z.classList.remove('blink'); void z.offsetWidth; z.classList.add('blink'); }
+  }
+
   // Eigener Tooltip im Stil der Seite
   function tipZeigen(e) {
     var zelle = e.target.closest('[data-d]'), mk = zelle && marken[zelle.dataset.d];
@@ -222,8 +268,9 @@
       (istHeute ? ' · today' : '') + '</b>';
     if (mk) {
       mk.pruef.forEach(function (p) {
-        h += '<span class="p' + (p.erledigt ? ' x' : '') + '"><i></i>' + esc(p.name) + (p.zeit ? ' · ' + esc(p.zeit) : '') +
-          (p.notiz ? ' · ' + esc(p.notiz) : '') + (p.fix || p.erledigt ? '' : ' (possible date)') + '</span>';
+        h += '<span class="p' + (p.erledigt || p.andere ? ' x' : '') + '"><i style="background:' + p.farbe + '"></i>' + esc(p.name) +
+          (p.zeit ? ' · ' + esc(p.zeit) : '') + (p.notiz ? ' · ' + esc(p.notiz) : '') +
+          (p.erledigt ? '' : p.fix ? ' <u>registered</u>' : p.andere ? ' (other date)' : ' (not registered)') + '</span>';
       });
       mk.lern.forEach(function (l) {
         h += '<span class="l"><i></i>Study for ' + esc(l.name) + ' · ' + l.noch + (l.noch === 1 ? ' day' : ' days') + ' left</span>';

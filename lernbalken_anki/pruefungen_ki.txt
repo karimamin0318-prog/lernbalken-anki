@@ -1,0 +1,16 @@
+I will send you screenshots of exam dates ("Prüfungstermine") from UNIGRAZonline. Read every exam date on them and answer with exactly one JSON code block in this format, nothing else:
+
+{"lvs": [
+  {"name": "Biomechanik", "termine": [
+    {"datum": "2027-01-29", "zeit": "09:00", "ende": "09:45", "ort": "Schuhmeister (0033EG0100)", "angemeldet": false}
+  ]}
+]}
+
+Rules:
+- One entry per course ("Lehrveranstaltung"). The course name is in the page title or breadcrumb, e.g. "Lehrveranstaltungen / Biomechanik". Leave out course numbers and the type (VO, UE, SE …).
+- "datum" as YYYY-MM-DD. "zeit" is the start time and "ende" the end time (HH:MM), empty if missing.
+- "ort" is the room as shown, empty if missing.
+- "angemeldet" is true only if the date says "Angemeldet" (registered). "Nicht angemeldet" means false.
+- Do not use the registration period ("Anmeldezeitraum") or deregistration deadline ("Abmeldung bis") as an exam date.
+- Two dates on the same day with different times are two separate entries.
+- If something is unreadable, leave it out instead of guessing.

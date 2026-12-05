@@ -85,7 +85,7 @@ ablage:(document.querySelector('.lb-ablage')||{}).textContent||'', fenster:!!doc
 semester:(document.querySelector('.lb-sem-titel b')||{}).textContent||null})"""
 
 KALENDER = """JSON.stringify((function(){var k=document.getElementById('lb-kal');if(!k)return null;
-function z(d){var e=k.querySelector('[data-d="'+d+'"]');return e?e.className:null;}
+function z(d){var e=k.querySelector('.lb-kal-tage [data-d="'+d+'"]');return e?e.className:null;}
 var l=k.querySelector('.lb-kal-liste'),r=k.getBoundingClientRect();
 return {heute:z(%s),pruef:z(%s),lern:z(%s),davor:z(%s),count:(k.querySelector('.lb-kal-count-zahl')||{}).textContent||'',
 monat:k.querySelector('.lb-kal-monat').textContent,monate:l.children.length,zu:k.classList.contains('zu'),
@@ -94,6 +94,23 @@ SCROLLEN = """JSON.stringify((function(){var l=document.querySelector('#lb-kal .
 var a=m.textContent;l.scrollTop+=6000;l.dispatchEvent(new Event('scroll'));var b=m.textContent;
 l.scrollTop=0;l.dispatchEvent(new Event('scroll'));
 return {vorher:a,runter:b,hoch:m.textContent,monate:l.children.length};})())"""
+
+KAL_ANDERE = """JSON.stringify((function(){var k=document.getElementById('lb-kal');function z(d){var e=k.querySelector('.lb-kal-tage [data-d="'+d+'"]');return e?e.className:null;}
+return {fix:z(%s),andere:z(%s),punkte:k.querySelectorAll('.lb-kal-tage em i').length,
+kommend:[].slice.call(k.querySelectorAll('.lb-kal-kommend .n')).map(function(e){return e.textContent;})};})())"""
+
+
+def import_text():
+    return json.dumps({"lvs": [
+        {"name": "VO Sportgeschichte", "termine": [{"datum": tag(30), "zeit": "09:00", "ende": "09:45", "ort": "HS 1"}]},
+        {"name": "Biomechanik", "termine": [{"datum": tag(40), "zeit": "08:00", "angemeldet": False},
+                                            {"datum": tag(40), "zeit": "09:00", "angemeldet": True}]}]})
+
+
+IMPORT = """(function(){var t=document.querySelector('.lb-semi-text');t.value=%s;
+t.dispatchEvent(new Event('input',{bubbles:true}));return 'ok';})()"""
+IMPORT_VORSCHAU = """JSON.stringify({liste:[].slice.call(document.querySelectorAll('.lb-semi-liste b')).map(function(b){return b.textContent;}),
+knopf:document.querySelector('.lb-semi [data-i=los]').textContent, aus:document.querySelector('.lb-semi [data-i=los]').disabled})"""
 
 
 def schritte():
@@ -124,6 +141,7 @@ def schritte():
         ("mw_refresh", 3000, None, None),
         (KALENDER % tuple(json.dumps(tag(n)) for n in (0, 9, 8, -6)), 100, "4c_kalender_zu.png", "kalender nach neuladen"),
         (klick(".lb-kal-streifen"), 400, None, None),
+        (KAL_ANDERE % (json.dumps(tag(59)), json.dumps(tag(80))), 100, None, "kalender andere termine"),
         (ZIEHEN, 250, None, "ziehen"),
         (LOSLASSEN, 800, None, None),
         (STAND, 100, None, "nach ziehen"),
@@ -139,6 +157,11 @@ def schritte():
         (klick(".lb-sem-kopf [data-a=vor]"), 400, "8_naechstes.png", None),
         (STAND, 100, None, "naechstes semester"),
         (klick(".lb-sem-kopf [data-a=zurueck]"), 300, None, None),
+        (klick(".lb-sem-import"), 400, None, None),
+        (IMPORT % json.dumps("```json\n" + import_text() + "\n```"), 900, "11_import.png", None),
+        (IMPORT_VORSCHAU, 100, None, "import vorschau"),
+        (klick(".lb-semi [data-i=los]"), 1000, "12_nach_import.png", None),
+        (STAND, 100, None, "nach import"),
     ]
 
 
