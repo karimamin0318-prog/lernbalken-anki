@@ -89,6 +89,15 @@ def pruefen(log: dict, ausgabe: str) -> list[str]:
     v = log.get("vorher") or {}
     soll(v.get("countdown") and v.get("countdown_farbe"), "Countdown fehlt oder ist nicht rot")
     soll([l["name"] for l in v.get("lvs", [])] == ["Statistik", "Anatomie", "Sportgeschichte"], f"LVs vorher: {v.get('lvs')}")
+    k = log.get("kalender") or {}
+    soll(k and "heute" in (k.get("heute") or "") and "lern" in (k.get("heute") or ""), f"Heute nicht markiert/keine Lernphase: {k}")
+    soll("pruef" in (k.get("pruef") or "") and "moeglich" not in (k.get("pruef") or ""), f"Pruefung nicht rot: {k}")
+    soll("lern" in (k.get("lern") or "") and "lern" not in (k.get("davor") or "x"), f"Lernphase nicht genau 14 Tage: {k}")
+    soll(k.get("count") == "9days", f"Countdown im Kalender falsch: {k.get('count')}")
+    soll(k.get("rechts") == 14 and k.get("tabelle") and not k.get("zu"), f"Kalender nicht rechts / ueberdeckt die Liste: {k}")
+    s = log.get("kalender scrollen") or {}
+    soll(s and s["runter"] != s["vorher"] and s["hoch"] != s["vorher"] and s["monate"] > 19, f"Scrollen im Kalender: {s}")
+    soll((log.get("kalender nach neuladen") or {}).get("zu") is True, "eingeklappter Kalender nach Neuladen wieder offen")
     soll(log.get("ziehen") == "zieht", "Ziehen startet nicht")
     n = log.get("nach ziehen") or {}
     soll([l["name"] for l in n.get("lvs", [])] == ["Anatomie", "Sportgeschichte", "Statistik"], f"nach Ziehen: {n.get('lvs')}")

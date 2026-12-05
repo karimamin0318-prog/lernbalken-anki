@@ -606,6 +606,13 @@ def test_semester_lvs_decks_und_termine(ordner):
     d = semester.daten(col, heute, [anat, stat])
     assert d["jetzt"] == "2026W" and [s["key"] for s in d["sems"]] == ["2026W", "2027S", "2027W"]
     assert d["decknamen"][str(stat)] == "Statistik" and d["sichtbar"] == [anat, stat]
+    # Kalender rechts: eingeklappt bleibt gespeichert, die LVs bleiben unberuehrt
+    assert d["kalenderZu"] is False
+    vorher = semester.lies(col)
+    semester.befehl(col, {"art": "kalender", "zu": True})
+    assert semester.daten(col, heute, [])["kalenderZu"] is True and semester.lies(col) == vorher
+    semester.befehl(col, {"art": "kalender", "zu": False})
+    assert semester.daten(col, heute, [])["kalenderZu"] is False
     col.close()
 
 

@@ -44,6 +44,7 @@
     pycmd('lb_sem:' + JSON.stringify(a), function (neu) {
       if (!neu) return;       // Python zeichnet die ganze Liste neu
       D = neu;
+      document.dispatchEvent(new CustomEvent('lb-sem', { detail: D }));   // Kalender rechts zeichnet mit
       zeichnen();
       if (modal) modalZeichnen();
       if (cb) cb(neu);

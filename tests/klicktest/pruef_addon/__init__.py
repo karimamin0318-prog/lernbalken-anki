@@ -84,6 +84,17 @@ decks:[].slice.call(document.querySelectorAll('tr.deck a.deck')).map(function(a)
 ablage:(document.querySelector('.lb-ablage')||{}).textContent||'', fenster:!!document.querySelector('.lb-semm.offen'),
 semester:(document.querySelector('.lb-sem-titel b')||{}).textContent||null})"""
 
+KALENDER = """JSON.stringify((function(){var k=document.getElementById('lb-kal');if(!k)return null;
+function z(d){var e=k.querySelector('[data-d="'+d+'"]');return e?e.className:null;}
+var l=k.querySelector('.lb-kal-liste'),r=k.getBoundingClientRect();
+return {heute:z(%s),pruef:z(%s),lern:z(%s),davor:z(%s),count:(k.querySelector('.lb-kal-count-zahl')||{}).textContent||'',
+monat:k.querySelector('.lb-kal-monat').textContent,monate:l.children.length,zu:k.classList.contains('zu'),
+rechts:Math.round(innerWidth-r.right),tabelle:document.querySelector('center table').getBoundingClientRect().right<r.left};})())"""
+SCROLLEN = """JSON.stringify((function(){var l=document.querySelector('#lb-kal .lb-kal-liste'),m=document.querySelector('#lb-kal .lb-kal-monat');
+var a=m.textContent;l.scrollTop+=6000;l.dispatchEvent(new Event('scroll'));var b=m.textContent;
+l.scrollTop=0;l.dispatchEvent(new Event('scroll'));
+return {vorher:a,runter:b,hoch:m.textContent,monate:l.children.length};})())"""
+
 
 def schritte():
     s, b = mw.col.decks.id("Statistik"), mw.col.decks.id("Anatomie")
@@ -107,6 +118,12 @@ def schritte():
         (klick("[data-m=zu]"), 400, "4_leiste.png", None),
         (STAND, 100, None, "vorher"),
         (MITTE, 100, None, "mitte"),
+        (KALENDER % tuple(json.dumps(tag(n)) for n in (0, 9, 8, -6)), 100, "4b_kalender.png", "kalender"),
+        (SCROLLEN, 300, None, "kalender scrollen"),
+        (klick(".lb-kal-klapp"), 400, None, None),
+        ("mw_refresh", 3000, None, None),
+        (KALENDER % tuple(json.dumps(tag(n)) for n in (0, 9, 8, -6)), 100, "4c_kalender_zu.png", "kalender nach neuladen"),
+        (klick(".lb-kal-streifen"), 400, None, None),
         (ZIEHEN, 250, None, "ziehen"),
         (LOSLASSEN, 800, None, None),
         (STAND, 100, None, "nach ziehen"),
@@ -140,7 +157,10 @@ def lauf(liste, i=0):
                 foto(bild)
             lauf(liste, i + 1)
         QTimer.singleShot(warte, danach)
-    if js:
+    if js == "mw_refresh":
+        mw.deckBrowser.refresh()
+        weiter()
+    elif js:
         mw.web.evalWithCallback(js, weiter)
     else:
         weiter()

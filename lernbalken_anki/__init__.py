@@ -131,6 +131,8 @@ def _web_inhalt(web_content, context) -> None:
         web_content.js.append(f"{_WEB}/deckliste.js")
         web_content.css.append(f"{_WEB}/semester.css")
         web_content.js.append(f"{_WEB}/semester.js")
+        web_content.css.append(f"{_WEB}/kalender.css")
+        web_content.js.append(f"{_WEB}/kalender.js")
     if isinstance(context, (Reviewer, Overview)):
         web_content.css.append(f"{_WEB}/balken.css")
     if isinstance(context, Reviewer):

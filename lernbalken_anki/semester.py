@@ -16,6 +16,7 @@ import time
 from . import deckliste
 
 SCHLUESSEL = "lernbalken_semester"
+KALENDER_ZU = "lernbalken_kalender_zu"   # Kalender rechts eingeklappt? (bleibt ueber Neustarts)
 STATUS = ("ok", "nein")
 
 
@@ -117,8 +118,11 @@ def deck_status_setzen(col, did: int, status: str | None) -> str | None:
 
 def befehl(col, a: dict) -> dict:
     """Eine Aenderung aus dem Semester-Bereich. Gibt {"baum": True} zurueck, wenn sich Decks in der Liste aendern."""
-    d = lies(col)
     art = a.get("art")
+    if art == "kalender":
+        col.set_config(KALENDER_ZU, bool(a.get("zu")))
+        return {"baum": False}
+    d = lies(col)
     baum = False
     antwort: dict = {}
     if art == "lv_neu":
@@ -247,4 +251,5 @@ def daten(col, heute: dt.date, sichtbar: list[int]) -> dict:
         "decknamen": namen,
         "deckstatus": status,
         "naechste": naechste_pruefung(d, heute),
+        "kalenderZu": bool(col.get_config(KALENDER_ZU, default=False)),
     }

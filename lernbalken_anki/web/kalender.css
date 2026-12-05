@@ -1,0 +1,166 @@
+/* Kalender rechts neben der Deckliste (Gegenstueck zum Semester-Plan links) */
+#lb-kal, .lb-kal-tip {
+  --k-grund: var(--canvas-elevated, #fff);
+  --k-text: var(--fg, #1d1b26);
+  --k-leise: var(--fg-subtle, rgba(29, 27, 38, .6));
+  --k-fein: var(--border-subtle, rgba(110, 100, 150, .12));
+  --k-akzent: #7c5cff;
+  --k-rot: #e5484d;
+  --k-gelb: rgba(250, 204, 21, .38);
+  --k-gelb-text: #854d0e;
+  --k-gelb-punkt: #eab308;
+  font-family: "Segoe UI", system-ui, sans-serif; color: var(--k-text); text-align: start;
+}
+.nightMode #lb-kal, .nightMode .lb-kal-tip { --k-gelb: rgba(250, 204, 21, .2); --k-gelb-text: #fde047; }
+#lb-kal button {
+  font: inherit; margin: 0; box-shadow: none; background: transparent; border: 0; padding: 0; color: inherit;
+  border-radius: 0; min-height: 0; min-width: 0; box-sizing: border-box; cursor: pointer; line-height: inherit;
+}
+#lb-kal svg { width: 16px; height: 16px; flex: none; }
+
+/* Platz: links und rechts gleich viel, damit die Deckliste mittig bleibt. Breit ist es, sobald eine Leiste offen ist. */
+body.lb-sem-an.lb-sem-zu.lb-kal-an:not(.lb-kal-zu) { margin-left: calc(296px + 1em); margin-right: calc(296px + 1em); }
+@media (max-width: 1100px) {
+  body.lb-sem-an.lb-kal-an:not(.lb-kal-zu) { margin-right: calc(296px + 1em); }
+}
+
+#lb-kal {
+  position: fixed; z-index: 50; top: 14px; right: 14px; bottom: 14px; width: 272px; box-sizing: border-box;
+  display: flex; flex-direction: column; gap: 10px; padding: 14px 12px 10px;
+  background: var(--k-grund); border: 1px solid var(--k-fein); border-radius: 18px;
+  box-shadow: 0 1px 2px rgba(20, 20, 40, .05), 0 8px 28px rgba(20, 20, 40, .07);
+  overflow: hidden;
+}
+#lb-kal.zu { width: 46px; padding: 8px 4px; }
+#lb-kal.zu > :not(.lb-kal-streifen) { display: none; }
+#lb-kal:not(.zu) > .lb-kal-streifen { display: none; }
+
+/* Kopf */
+#lb-kal .lb-kal-kopf { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 10px 6px; flex: none; }
+#lb-kal .lb-kal-titel { min-width: 0; line-height: 1.15; padding-left: 4px; }
+#lb-kal .lb-kal-titel small {
+  display: flex; align-items: center; gap: 5px;
+  font-size: 10.5px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--k-akzent);
+}
+#lb-kal .lb-kal-titel small svg { width: 13px; height: 13px; }
+#lb-kal .lb-kal-monat { display: block; font-size: 19px; font-weight: 750; letter-spacing: -.01em; margin-top: 2px; white-space: nowrap; }
+#lb-kal .lb-kal-heute {
+  display: inline-flex; align-items: center; gap: 5px; padding: 5px 10px; border-radius: 99px;
+  border: 1px solid var(--k-fein); color: var(--k-leise); font-size: 12px; font-weight: 650;
+  transition: border-color .15s, color .15s;
+}
+#lb-kal .lb-kal-heute svg { width: 13px; height: 13px; }
+#lb-kal .lb-kal-heute:hover { border-color: var(--k-akzent); color: var(--k-akzent); }
+
+#lb-kal .lb-kal-count {
+  grid-column: 1 / -1; display: flex; align-items: center; gap: 12px; padding: 10px 14px;
+  border-radius: 14px; background: var(--k-fein);
+}
+#lb-kal .lb-kal-count-zahl {
+  font-size: 34px; font-weight: 800; line-height: 1; letter-spacing: -.03em; font-variant-numeric: tabular-nums;
+  display: flex; align-items: baseline; gap: 4px; color: var(--k-text);
+}
+#lb-kal .lb-kal-count-zahl small { font-size: 12px; font-weight: 700; letter-spacing: 0; color: var(--k-leise); }
+#lb-kal .lb-kal-count-was { min-width: 0; display: flex; flex-direction: column; line-height: 1.25; font-size: 12px; color: var(--k-leise); }
+#lb-kal .lb-kal-count-was small { font-size: 10.5px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; }
+#lb-kal .lb-kal-count-was b { font-size: 13.5px; font-weight: 700; color: var(--k-text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#lb-kal .lb-kal-count.lernen { background: var(--k-gelb); }
+#lb-kal .lb-kal-count.lernen .lb-kal-count-was small { color: var(--k-gelb-text); }
+#lb-kal .lb-kal-count.bald { background: linear-gradient(135deg, #f0454b 0%, #d61f45 100%); }
+#lb-kal .lb-kal-count.bald *, #lb-kal .lb-kal-count.bald .lb-kal-count-was small { color: #fff; }
+#lb-kal .lb-kal-leer { grid-column: 1 / -1; margin: 0; padding: 0 4px; font-size: 12.5px; line-height: 1.45; color: var(--k-leise); }
+
+/* Wochentage */
+#lb-kal .lb-kal-woche {
+  display: grid; grid-template-columns: repeat(7, 1fr); flex: none; padding: 6px 2px 6px;
+  border-bottom: 1px solid var(--k-fein);
+  font-size: 10.5px; font-weight: 700; letter-spacing: .06em; color: var(--k-leise); text-align: center;
+}
+#lb-kal .lb-kal-woche .we { opacity: .6; }
+
+/* Monate untereinander, mit dem Mausrad durchscrollen */
+#lb-kal .lb-kal-liste {
+  flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden; margin: -10px -6px 0; padding: 0 4px 0 6px;
+  scrollbar-width: thin; outline: none; overscroll-behavior: contain;
+}
+#lb-kal .lb-kal-m { padding: 12px 0 4px; }
+#lb-kal .lb-kal-m h4 { margin: 0 0 6px 6px; font-size: 13px; font-weight: 700; color: var(--k-text); }
+#lb-kal .lb-kal-m h4 span { color: var(--k-leise); font-weight: 600; }
+#lb-kal .lb-kal-tage { display: grid; grid-template-columns: repeat(7, 1fr); row-gap: 3px; }
+#lb-kal .lb-kal-tage > span {
+  position: relative; height: 32px; display: flex; align-items: center; justify-content: center;
+  font-size: 12.5px; font-variant-numeric: tabular-nums;
+}
+#lb-kal .lb-kal-tage b {
+  position: relative; z-index: 1; display: inline-flex; align-items: center; justify-content: center;
+  width: 28px; height: 28px; border-radius: 99px; font-weight: 550;
+}
+#lb-kal .lb-kal-tage .we b { color: var(--k-leise); }
+#lb-kal .lb-kal-tage .vorbei b { opacity: .45; }
+
+/* Lernphase: gelbes Band */
+#lb-kal .lb-kal-tage .lern::before {
+  content: ""; position: absolute; inset: 2px 0; background: var(--k-gelb);
+}
+#lb-kal .lb-kal-tage .lern-a::before { left: 2px; border-top-left-radius: 99px; border-bottom-left-radius: 99px; }
+#lb-kal .lb-kal-tage .lern-e::before { right: 2px; border-top-right-radius: 99px; border-bottom-right-radius: 99px; }
+#lb-kal .lb-kal-tage .lern b { color: var(--k-gelb-text); font-weight: 700; opacity: 1; }
+
+/* Pruefung: rot */
+#lb-kal .lb-kal-tage .pruef b { background: var(--k-rot); color: #fff; font-weight: 800; opacity: 1; box-shadow: 0 3px 10px rgba(229, 72, 77, .35); }
+#lb-kal .lb-kal-tage .pruef.moeglich b { background: transparent; color: var(--k-rot); box-shadow: inset 0 0 0 2px var(--k-rot); }
+#lb-kal .lb-kal-tage .pruef.erledigt b { background: transparent; color: var(--k-leise); box-shadow: inset 0 0 0 1.5px var(--k-leise); }
+
+/* Heute: lila Ring (oder Fuellung) */
+#lb-kal .lb-kal-tage .heute b { background: var(--k-akzent); color: #fff; font-weight: 800; opacity: 1; }
+#lb-kal .lb-kal-tage .heute.pruef b { box-shadow: 0 0 0 2px var(--k-grund), 0 0 0 4px var(--k-akzent); background: var(--k-rot); }
+#lb-kal .lb-kal-tage .heute.blink b { animation: lb-kal-blink .9s ease-out .25s; }
+@keyframes lb-kal-blink { 30% { transform: scale(1.25); } }
+
+#lb-kal .lb-kal-tage > span[data-d]:hover b { outline: 2px solid var(--k-fein); outline-offset: 1px; }
+
+/* Fuss */
+#lb-kal .lb-kal-fuss { display: flex; align-items: center; justify-content: space-between; flex: none; padding-top: 6px; border-top: 1px solid var(--k-fein); }
+#lb-kal .lb-kal-legende { display: flex; align-items: center; gap: 5px; font-size: 11.5px; color: var(--k-leise); padding-left: 4px; }
+#lb-kal .lb-kal-legende i { width: 9px; height: 9px; border-radius: 99px; display: inline-block; margin-left: 6px; }
+#lb-kal .lb-kal-legende i:first-child { margin-left: 0; }
+#lb-kal .lb-kal-legende i.p { background: var(--k-rot); }
+#lb-kal .lb-kal-legende i.l { background: var(--k-gelb-punkt); }
+#lb-kal .lb-kal-legende i.h { background: var(--k-akzent); }
+#lb-kal .lb-kal-klapp { display: inline-flex; padding: 6px; border-radius: 8px; color: var(--k-leise); opacity: .7; }
+#lb-kal .lb-kal-klapp:hover { opacity: 1; background: var(--k-fein); color: var(--k-text); }
+
+/* Eingeklappt: schmaler Streifen mit Countdown */
+#lb-kal .lb-kal-streifen {
+  display: flex; flex-direction: column; align-items: center; gap: 10px; width: 100%; padding: 6px 0;
+  border-radius: 10px; color: var(--k-leise);
+}
+#lb-kal .lb-kal-streifen:hover { background: var(--k-fein); color: var(--k-text); }
+#lb-kal .lb-kal-streifen-zahl {
+  display: flex; flex-direction: column; align-items: center; line-height: 1; padding: 7px 0; width: 34px;
+  border-radius: 9px; font-weight: 800; font-size: 15px; color: var(--k-text); background: var(--k-fein);
+}
+#lb-kal .lb-kal-streifen-zahl.lernen { background: var(--k-gelb); color: var(--k-gelb-text); }
+#lb-kal .lb-kal-streifen-zahl small { font-size: 10px; font-weight: 700; opacity: .9; }
+
+/* Tooltip */
+.lb-kal-tip {
+  position: fixed; z-index: 10002; max-width: 240px; padding: 8px 11px; pointer-events: none;
+  display: flex; flex-direction: column; gap: 3px; font-size: 12px; line-height: 1.35;
+  background: var(--k-grund); border: 1px solid var(--k-fein); border-radius: 10px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, .18);
+  opacity: 0; transform: translateY(3px); transition: opacity .12s, transform .12s; visibility: hidden;
+}
+.lb-kal-tip.an { opacity: 1; transform: none; visibility: visible; }
+.lb-kal-tip b { font-size: 12.5px; font-weight: 700; }
+.lb-kal-tip span { display: flex; align-items: center; gap: 6px; color: var(--k-leise); }
+.lb-kal-tip i { width: 8px; height: 8px; border-radius: 99px; flex: none; }
+.lb-kal-tip .p { color: var(--k-text); font-weight: 600; }
+.lb-kal-tip .p i { background: var(--k-rot); }
+.lb-kal-tip .p.x { color: var(--k-leise); font-weight: 400; }
+.lb-kal-tip .p.x i { background: var(--k-leise); }
+.lb-kal-tip .l i { background: var(--k-gelb-punkt); }
+
+@media (prefers-reduced-motion: reduce) {
+  #lb-kal *, .lb-kal-tip { animation: none !important; transition: none !important; }
+}
